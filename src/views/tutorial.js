@@ -23,7 +23,7 @@ function passiTutorial(utente) {
     { dove: ".griglia-dash > .colonna", titolo: "Solo quello che riguarda te",
       testo: "Una scadenza compare qui quando sei nella sua squadra. Un clic la apre di lato senza perdere questa pagina. La ★ vuol dire che sei il referente: se la scadenza viene superata, l'avviso arriva a te." },
     editor && { dove: ".griglia-dash > aside", titolo: "Quello che devi controllare tu",
-      testo: "«Da verificare»: scadenze con un atto fuori catalogo, il termine va controllato a mano. Più in basso «Da assegnare»: nessuno se ne occupa e i promemoria arrivano a te finché non le assegni." },
+      testo: (admin ? "«Da verificare»: scadenze con un atto fuori catalogo, il termine va controllato a mano da te. " : "Qui vedi le scadenze superate di tutto lo studio. ") + "Più in basso «Da assegnare»: nessuno se ne occupa e i promemoria arrivano a te finché non le assegni." },
     { dove: ".barra-voci a[href='/scadenzario']", titolo: "Il colore è lo stato",
       testo: "Nello scadenzario il colore della riga dice a che punto è: giallo in elaborazione, turchese da correggere, rosa da depositare, verde fatto. Quando avanzi col lavoro cambia lo stato nella scheda: tutti vedono il nuovo colore, senza chiedere." },
     editor && { dove: ".barra-voci a[href='/scadenzario']", titolo: "Il termine lo calcola l'app",
