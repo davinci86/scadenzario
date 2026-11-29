@@ -21,7 +21,7 @@ con il catalogo e le scadenze di prova (le stesse del mockup).
 
 Prove da fare:
 
-1. **Come Admin** (`a.ferrara`): la dashboard mostra *Termini da verificare* e *Da assegnare*.
+1. **Come Admin** (`d.carlomusto`): la dashboard mostra *Termini da verificare* e *Da assegnare*.
 2. **Scadenzario**: prova i filtri; "Da assegnare" nel menu delle persone; "Mostra anche le chiuse".
 3. **+ Nuova scadenza**: scegli "Ricorso avverso diniego…", metti come notifica il **20/07/2026**.
    L'anteprima dice *lun 21/09/2026* e spiega perché (agosto escluso, 19 settembre è sabato).

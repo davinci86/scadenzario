@@ -30,7 +30,7 @@ const regolaNascosta = (a, giorni) => ({ evento: a.evento, direzione: a.direzion
 
 test("nuovo atto: compare subito nell'inserimento, con lo storico e il registro", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const r = await invia(indirizzo, "/admin/impostazioni/atti", anna, {
     nome: "Opposizione a decreto ingiuntivo", materia: "Civile", tipo: "scadenza", evento: "notifica", direzione: "avanti",
     giorni: "40", feriale: "1", proroga: "1", promemoria: "15, 7", attivo: "1" });
@@ -45,7 +45,7 @@ test("nuovo atto: compare subito nell'inserimento, con lo storico e il registro"
 
 test("cambiare solo nome o promemoria non tocca le scadenze e non chiede il motivo", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const a = tar(db), prima = scadenzeTar(db);
   const r = await invia(indirizzo, `/admin/impostazioni/atti/${a.id}`, anna, moduloAtto(a, { promemoria: "30, 7" }));
   assert.match(r.headers.get("location"), /^\/admin\/impostazioni\?fatto=/);
@@ -55,7 +55,7 @@ test("cambiare solo nome o promemoria non tocca le scadenze e non chiede il moti
 
 test("cambiare la regola porta alla pagina con motivo, decorrenza e anteprima", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const a = tar(db);
   const r = await invia(indirizzo, `/admin/impostazioni/atti/${a.id}`, anna, moduloAtto(a, { giorni: "90" }));
   assert.match(r.headers.get("location"), /\/cambio\?.*giorni=90/);
@@ -69,7 +69,7 @@ test("cambiare la regola porta alla pagina con motivo, decorrenza e anteprima", 
 test("modifica normativa senza riferimento alla norma: non si applica", async (t) => {
   cartellaBackup(t);
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const a = tar(db);
   const r = await invia(indirizzo, `/admin/impostazioni/atti/${a.id}/cambio`, anna,
     { ...regolaNascosta(a, 90), motivo: "normativa", testo: "La riforma allunga il termine", modo: "retro" });
@@ -81,7 +81,7 @@ test("modifica normativa senza riferimento alla norma: non si applica", async (t
 test("retroattiva: tutte le aperte ricalcolate (non quelle corrette a mano), con backup, storico e notifiche", async (t) => {
   cartellaBackup(t);
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const a = tar(db);
   const [prima, seconda] = scadenzeTar(db);
   // La seconda è stata corretta a mano: non va toccata
@@ -109,7 +109,7 @@ test("retroattiva: tutte le aperte ricalcolate (non quelle corrette a mano), con
 test("'dal giorno': solo le scadenze con la decorrenza da quella data in poi", async (t) => {
   cartellaBackup(t);
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const a = tar(db);
   const prima = scadenzeTar(db); // decorrenze: 44 e 10 giorni fa
   const dal = aggiungiGiorni(oggi(), -20);
@@ -125,7 +125,7 @@ test("'dal giorno': solo le scadenze con la decorrenza da quella data in poi", a
 test("'una per una': solo quelle spuntate", async (t) => {
   cartellaBackup(t);
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const a = tar(db);
   const [p, s] = scadenzeTar(db);
   await invia(indirizzo, `/admin/impostazioni/atti/${a.id}/cambio`, anna, [
@@ -137,7 +137,7 @@ test("'una per una': solo quelle spuntate", async (t) => {
 
 test("chiusure: si aggiungono, le scadenze che ci cadono sono segnalate, si tolgono", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const s = db.prepare("SELECT id, data FROM scadenze WHERE tipo <> 'udienza' AND stato = 'Da iniziare' LIMIT 1").get();
   await invia(indirizzo, "/admin/impostazioni/chiusure", anna, { data: s.data, motivo: "Ufficio chiuso per disinfestazione" });
   const pagina = await (await apri(indirizzo, "/admin/impostazioni?scheda=festivita", anna)).text();
@@ -152,7 +152,7 @@ test("chiusure: si aggiungono, le scadenze che ci cadono sono segnalate, si tolg
 
 test("valori predefiniti: si salvano e l'app li usa", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const errato = await invia(indirizzo, "/admin/impostazioni/valori", anna,
     { promemoriaPredefiniti: "7, uno", promemoriaUdienzeOre: "48", terminiAltro: "30", giorniFascicoloFuori: "30" });
   assert.match(decodeURIComponent(errato.headers.get("location")), /errore=/);
@@ -163,7 +163,7 @@ test("valori predefiniti: si salvano e l'app li usa", async (t) => {
   assert.match(modulo, /<option value="45"/);
   // Il promemoria dei fascicoli parte dopo 1 giorno
   db.prepare("INSERT INTO fascicoli (numero, stato, chi_id, dal) VALUES ('9/2026', 'consultazione', ?, ?)")
-    .run(db.prepare("SELECT id FROM utenti WHERE nome_utente = 'p.russo'").get().id, Date.now() - 2 * 86_400_000);
+    .run(db.prepare("SELECT id FROM utenti WHERE nome_utente = 'l.migliaccio'").get().id, Date.now() - 2 * 86_400_000);
   generaPromemoria(db);
   assert.ok(db.prepare("SELECT COUNT(*) AS n FROM notifiche WHERE testo LIKE 'Hai il fascicolo 9/2026%'").get().n);
   assert.match(db.prepare("SELECT dettaglio FROM registro WHERE azione = 'Impostazioni'").get().dettaglio, /Fascicoli: promemoria dopo quanti giorni fuori archivio: 30 → 1/);
@@ -171,7 +171,7 @@ test("valori predefiniti: si salvano e l'app li usa", async (t) => {
 
 test("impostazioni: solo l'Admin", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const editor = (await accedi(indirizzo, "p.russo")).cookie;
+  const editor = (await accedi(indirizzo, "l.migliaccio")).cookie;
   assert.equal((await apri(indirizzo, "/admin/impostazioni", editor)).status, 403);
   assert.equal((await invia(indirizzo, `/admin/impostazioni/atti/${tar(db).id}/cambio`, editor,
     { ...regolaNascosta(tar(db), 5), motivo: "interna", testo: "tentativo non permesso", modo: "retro" })).status, 403);

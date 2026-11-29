@@ -8,7 +8,7 @@
 const SOSTITUZIONI = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => SOSTITUZIONI[c]);
 
-const RUOLI = { admin: "Admin", editor: "Editor", collab: "Collaboratore" };
+const RUOLI = { admin: "Admin", editor: "Editor", collab: "Utente" };
 
 // La cornice comune a tutte le pagine: intestazione, menu, contenuto.
 // "attiva" indica quale voce del menu evidenziare.

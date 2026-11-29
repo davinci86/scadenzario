@@ -10,7 +10,7 @@ const { formattaMomento } = require("../dominio/date");
 const DESCRIZIONE_RUOLI = {
   admin: "Gestisce tutto: utenti, catalogo degli atti, verifiche dei termini. Di solito una sola persona.",
   editor: "Inserisce e modifica le scadenze, assegna le persone, corregge le date.",
-  collab: "Vede tutto lo scadenzario e lavora sulle attività in cui è coinvolto.",
+  collab: "Il ruolo base, per tutti gli altri (avvocati, collaboratori, praticanti…). Vede tutto lo scadenzario e lavora sulle attività in cui è coinvolto.",
 };
 
 // Le etichette di stato di un utente

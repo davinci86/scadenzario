@@ -36,7 +36,7 @@ function paginaCatalogo(utente, { atti, fatto, errore }) {
   const materie = [...new Set(atti.map((a) => a.materia))];
   return cornice(utente, { titolo: "Impostazioni", scheda: "", fatto, errore, contenuto: `
 <div class="testata-azioni">
-  <p class="nota">Solo l'Admin modifica il catalogo; Editor e Collaboratori lo usano per inserire le scadenze.
+  <p class="nota">Solo l'Admin modifica il catalogo; Admin ed Editor lo usano per inserire le scadenze.
   Se cambi come si calcola un termine, ti verrà chiesto il motivo e da quando applicarlo.</p>
   <a class="btn pri" href="/admin/impostazioni/atti/nuovo">+ Nuovo atto</a>
 </div>

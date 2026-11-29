@@ -16,7 +16,7 @@ function mancano(s) {
   return `<span class="giorni lontana">tra ${g} gg</span>`;
 }
 
-// Chi se ne occupa: "★ De Luca, Ferrara" oppure "Da assegnare"
+// Chi se ne occupa: "★ De Luca, Carlomusto" oppure "Da assegnare"
 const cognome = (nome) => nome.replace(/^(Avv\.|Dott\.)\s*/, "").split(" ").slice(1).join(" ") || nome;
 function squadraBreve(s) {
   if (!s.squadra.length) return `<span class="etichetta attenzione">Da assegnare</span>`;

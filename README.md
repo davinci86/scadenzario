@@ -24,11 +24,11 @@ Utenti di prova (password per tutti: `demo`):
 
 | Nome utente | Persona | Ruolo |
 | --- | --- | --- |
-| a.ferrara | Anna Ferrara | Admin |
-| p.russo | Avv. Paolo Russo | Editor |
-| m.deluca | Avv. Marco De Luca | Collaboratore |
-| g.esposito | Avv. Giulia Esposito | Collaboratore |
-| l.romano | Dott. Luca Romano | Collaboratore |
+| d.carlomusto | Daniela Carlomusto | Admin |
+| l.migliaccio | Avv. Luigi Migliaccio, titolare | Editor |
+| m.deluca | Avv. Marco De Luca, collaboratore esterno | Utente |
+| g.esposito | Avv. Giulia Esposito | Utente |
+| l.romano | Dott. Luca Romano, praticante | Utente |
 
 ## Test
 

@@ -13,7 +13,7 @@ const ultima = (db) => db.prepare("SELECT * FROM scadenze ORDER BY id DESC").get
 // L'Admin imposta la squadra di Immigrazione: Giulia (referente) e Luca
 async function preparaImmigrazione(t) {
   const app = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(app.indirizzo, "a.ferrara")).cookie;
+  const anna = (await accedi(app.indirizzo, "d.carlomusto")).cookie;
   await invia(app.indirizzo, "/admin/impostazioni/categorie", anna, [
     ["materia", "Immigrazione"], ["squadra", id(app.db, "g.esposito")], ["squadra", id(app.db, "l.romano")], ["referente", id(app.db, "g.esposito")]]);
   return { ...app, anna };
@@ -53,9 +53,9 @@ test("senza JavaScript (nessuna persona inviata): si usa comunque la squadra del
 
 test("chi inserisce cambia la squadra: vale la sua scelta, annotata a mano", async (t) => {
   const { db, indirizzo, anna } = await preparaImmigrazione(t);
-  await invia(indirizzo, "/scadenze", anna, nuovaImmigrazione(db, [["squadra", id(db, "p.russo")], ["squadra_da_categoria", "0"]]));
+  await invia(indirizzo, "/scadenze", anna, nuovaImmigrazione(db, [["squadra", id(db, "l.migliaccio")], ["squadra_da_categoria", "0"]]));
   const s = ultima(db);
-  assert.deepEqual(squadraDi(db, s.id), [id(db, "p.russo")]);
+  assert.deepEqual(squadraDi(db, s.id), [id(db, "l.migliaccio")]);
   assert.ok(db.prepare("SELECT 1 FROM storico WHERE scadenza_id = ? AND testo LIKE 'Assegnata a mano%'").get(s.id));
 });
 
@@ -112,7 +112,7 @@ test("il modulo riceve categorie e squadre; la pagina è solo per l'Admin", asyn
   const modulo = await (await apri(indirizzo, "/scadenze/nuova", anna)).text();
   assert.match(modulo, /<option value="Immigrazione"/);
   assert.match(modulo, /data-squadre="\{&quot;/);
-  const editor = (await accedi(indirizzo, "p.russo")).cookie;
+  const editor = (await accedi(indirizzo, "l.migliaccio")).cookie;
   assert.equal((await apri(indirizzo, "/admin/impostazioni?scheda=categorie", editor)).status, 403);
   assert.equal((await invia(indirizzo, "/admin/impostazioni/categorie", editor, { materia: "Immigrazione" })).status, 403);
   assert.equal(C.squadraDiCategoria(db, "Immigrazione").utenti.length, 2);
@@ -189,7 +189,7 @@ test("eliminare: bisogna scegliere dove spostare atti e scadenze; poi tutto pass
 test("una categoria vuota si elimina con la sola conferma; solo l'Admin", async (t) => {
   const { db, indirizzo, anna } = await preparaImmigrazione(t);
   await invia(indirizzo, "/admin/impostazioni/categorie/nuova", anna, { nome: "Lavoro" });
-  const editor = (await accedi(indirizzo, "p.russo")).cookie;
+  const editor = (await accedi(indirizzo, "l.migliaccio")).cookie;
   assert.equal((await invia(indirizzo, "/admin/impostazioni/categorie/elimina", editor, { nome: "Lavoro", conferma: "1" })).status, 403);
   await invia(indirizzo, "/admin/impostazioni/categorie/elimina", anna, { nome: "Lavoro", conferma: "1" });
   assert.ok(!C.categorie(db).includes("Lavoro"));

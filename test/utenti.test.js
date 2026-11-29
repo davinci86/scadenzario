@@ -11,7 +11,7 @@ const nuovoUtente = {
 
 test("l'admin crea un utente; al primo accesso deve scegliere la sua password", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const r = await invia(indirizzo, "/admin/utenti", admin, nuovoUtente);
   assert.equal(r.status, 302);
   assert.match(await (await apri(indirizzo, "/admin/utenti", admin)).text(), /Avv\. Sara Neri/);
@@ -37,7 +37,7 @@ test("l'admin crea un utente; al primo accesso deve scegliere la sua password", 
 
 test("solo l'Admin gestisce gli utenti", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const editor = (await accedi(indirizzo, "p.russo")).cookie;
+  const editor = (await accedi(indirizzo, "l.migliaccio")).cookie;
   assert.equal((await invia(indirizzo, "/admin/utenti", editor, nuovoUtente)).status, 403);
   assert.equal((await invia(indirizzo, `/admin/utenti/${id(db, "l.romano")}/elimina`, editor, { conferma: "1" })).status, 403);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM utenti WHERE nome_utente = 's.neri'").get().n, 0);
@@ -45,17 +45,17 @@ test("solo l'Admin gestisce gli utenti", async (t) => {
 
 test("nome utente già usato: errore e nessun utente creato", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
-  const r = await invia(indirizzo, "/admin/utenti", admin, { ...nuovoUtente, nome_utente: "p.russo" });
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
+  const r = await invia(indirizzo, "/admin/utenti", admin, { ...nuovoUtente, nome_utente: "l.migliaccio" });
   assert.equal(r.status, 400);
   assert.match(await r.text(), /già usato/);
 });
 
 test("l'Admin non può togliersi il ruolo, disattivarsi o eliminarsi; resta sempre un Admin", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
-  const io = id(db, "a.ferrara");
-  const r1 = await invia(indirizzo, `/admin/utenti/${io}`, admin, { nome: "Anna Ferrara", nome_utente: "a.ferrara", ruolo: "editor" });
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
+  const io = id(db, "d.carlomusto");
+  const r1 = await invia(indirizzo, `/admin/utenti/${io}`, admin, { nome: "Daniela Carlomusto", nome_utente: "d.carlomusto", ruolo: "editor" });
   assert.equal(r1.status, 400);
   assert.equal((await invia(indirizzo, `/admin/utenti/${io}/attivo`, admin, {})).status, 400);
   assert.equal((await invia(indirizzo, `/admin/utenti/${io}/elimina`, admin, { conferma: "1" })).status, 400);
@@ -64,7 +64,7 @@ test("l'Admin non può togliersi il ruolo, disattivarsi o eliminarsi; resta semp
 
 test("disattivato: non entra, le sue sessioni si chiudono, si può riattivare", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const luca = (await accedi(indirizzo, "l.romano")).cookie;
   await invia(indirizzo, `/admin/utenti/${id(db, "l.romano")}/attivo`, admin, {});
   assert.equal((await apri(indirizzo, "/", luca)).status, 302); // fuori
@@ -75,7 +75,7 @@ test("disattivato: non entra, le sue sessioni si chiudono, si può riattivare", 
 
 test("eliminato: sparisce e non entra, ma il suo nome resta nello storico", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const luca = id(db, "l.romano");
   // Luca scrive una nota in una sua attività
   const sua = db.prepare("SELECT scadenza_id AS s FROM squadre WHERE utente_id = ? LIMIT 1").get(luca).s;
@@ -117,6 +117,6 @@ test("chi è disattivato non riceve promemoria: vanno ad Admin ed Editor", async
   db.prepare("UPDATE utenti SET attivo = 0 WHERE id = ?").run(gio);
   generaPromemoria(db);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notifiche WHERE utente_id = ?").get(gio).n, 0);
-  const admin = db.prepare("SELECT testo FROM notifiche WHERE utente_id = ? AND scadenza_id = ?").all(id(db, "a.ferrara"), sola);
+  const admin = db.prepare("SELECT testo FROM notifiche WHERE utente_id = ? AND scadenza_id = ?").all(id(db, "d.carlomusto"), sola);
   assert.ok(admin.length > 0 && admin.every((n) => n.testo.startsWith("Da assegnare")));
 });

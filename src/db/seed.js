@@ -7,9 +7,9 @@
 const { creaHash } = require("../auth/password");
 
 const UTENTI_DI_PROVA = [
-  { nomeUtente: "a.ferrara", nome: "Anna Ferrara", titolo: "Segreteria", ruolo: "admin" },
-  { nomeUtente: "p.russo", nome: "Avv. Paolo Russo", titolo: "Avvocato", ruolo: "editor" },
-  { nomeUtente: "m.deluca", nome: "Avv. Marco De Luca", titolo: "Titolare", ruolo: "collab" },
+  { nomeUtente: "d.carlomusto", nome: "Daniela Carlomusto", titolo: "Segreteria", ruolo: "admin" },
+  { nomeUtente: "l.migliaccio", nome: "Avv. Luigi Migliaccio", titolo: "Titolare", ruolo: "editor" },
+  { nomeUtente: "m.deluca", nome: "Avv. Marco De Luca", titolo: "Collaboratore", ruolo: "collab" },
   { nomeUtente: "g.esposito", nome: "Avv. Giulia Esposito", titolo: "Avvocato", ruolo: "collab" },
   { nomeUtente: "l.romano", nome: "Dott. Luca Romano", titolo: "Praticante", ruolo: "collab" },
 ];
@@ -26,7 +26,7 @@ function inserisciUtentiDiProva(db, password = "demo") {
   }
   // Dalla Tappa 3: email di prova (dominio inesistente) e un titolare
   db.prepare("UPDATE utenti SET email = nome_utente || '@studio.example'").run();
-  db.prepare("UPDATE utenti SET titolare = 1 WHERE nome_utente = 'm.deluca'").run();
+  db.prepare("UPDATE utenti SET titolare = 1 WHERE nome_utente = 'l.migliaccio'").run();
   return true;
 }
 
@@ -94,30 +94,30 @@ function inserisciDatiDiProva(db) {
     const id = Number(ins.run(tipo, cliente, attivita, ufficio, fascicolo, attoId, evento || null, calcolo, data, ora,
       stato, verificare, referente ? utente(referente) : ids[0] ?? null, Date.now()).lastInsertRowid);
     for (const u of ids) insSq.run(id, u);
-    insSt.run(id, Date.now(), utente("a.ferrara"), "Scadenza inserita (dato di prova)");
+    insSt.run(id, Date.now(), utente("d.carlomusto"), "Scadenza inserita (dato di prova)");
   }
 
   crea({ cliente: "Kone Ibrahim", attivita: "Ricorso avverso diniego di protezione internazionale",
     ufficio: "Tribunale di Napoli, Sez. Immigrazione", fascicolo: "1234/2025", nomeAtto: "Ricorso avverso diniego di protezione internazionale",
-    evento: g(-27), stato: "Da correggere", squadra: ["a.ferrara", "m.deluca"], referente: "m.deluca" });
+    evento: g(-27), stato: "Da correggere", squadra: ["d.carlomusto", "m.deluca"], referente: "m.deluca" });
   crea({ tipo: "udienza", cliente: "Diallo Fatou", attivita: "Udienza di comparizione delle parti",
     ufficio: "Tribunale di Napoli, Sez. Immigrazione", data: feriale(1), ora: "09:30", stato: "In preparazione", squadra: ["g.esposito"] });
   crea({ cliente: "Rossi Antonio", attivita: "Memoria prima dell'udienza di precisazione delle conclusioni", ufficio: "Tribunale di Napoli",
-    fascicolo: "0987/2024", nomeAtto: "Memoria prima dell'udienza", evento: feriale(38), stato: "In elaborazione", squadra: ["p.russo", "l.romano"] });
+    fascicolo: "0987/2024", nomeAtto: "Memoria prima dell'udienza", evento: feriale(38), stato: "In elaborazione", squadra: ["l.migliaccio", "l.romano"] });
   crea({ tipo: "udienza", cliente: "Rossi Antonio", attivita: "Udienza di precisazione delle conclusioni", ufficio: "Tribunale di Napoli",
-    fascicolo: "0987/2024", data: feriale(38), ora: "10:15", stato: "Da preparare", squadra: ["p.russo"] });
+    fascicolo: "0987/2024", data: feriale(38), ora: "10:15", stato: "Da preparare", squadra: ["l.migliaccio"] });
   crea({ cliente: "Hossain Rahim", attivita: "Ricorso al TAR, rigetto rinnovo permesso di soggiorno", ufficio: "TAR Campania",
     fascicolo: "1502/2026", nomeAtto: "Ricorso al TAR", evento: g(-44), stato: "Da iniziare",
-    squadra: ["a.ferrara", "g.esposito", "m.deluca"], referente: "g.esposito" });
+    squadra: ["d.carlomusto", "g.esposito", "m.deluca"], referente: "g.esposito" });
   crea({ cliente: "Popescu Elena", attivita: "Appello avverso sentenza di primo grado", ufficio: "Corte d'Appello di Napoli",
     nomeAtto: "Appello civile (termine breve)", evento: g(-30), stato: "Da depositare", squadra: ["l.romano", "m.deluca"] });
   crea({ tipo: "udienza", cliente: "Bianchi Laura", attivita: "Udienza istruttoria", ufficio: "Giudice di Pace di Napoli",
-    data: feriale(2), ora: "11:00", stato: "Da preparare", squadra: ["p.russo"] });
+    data: feriale(2), ora: "11:00", stato: "Da preparare", squadra: ["l.migliaccio"] });
   crea({ tipo: "adempimento", cliente: "Okafor Chidi", attivita: "Invio documentazione integrativa al cliente",
     data: g(-2), stato: "In elaborazione", squadra: ["l.romano"] });
   crea({ tipo: "adempimento", cliente: "Esposito Ciro", attivita: "Sollecito alla compagnia assicurativa",
     nomeAtto: "Sollecito alla compagnia assicurativa", evento: g(-25), stato: "In elaborazione",
-    squadra: ["l.romano", "p.russo"], referente: "p.russo" });
+    squadra: ["l.romano", "l.migliaccio"], referente: "l.migliaccio" });
   crea({ cliente: "Mendez Lucia", attivita: "Ricorso per ricongiungimento familiare", ufficio: "Tribunale di Napoli",
     data: g(-10), stato: "Depositato", squadra: ["g.esposito", "l.romano"] });
   crea({ cliente: "Traoré Moussa", attivita: "Ricorso al TAR, diniego del permesso di soggiorno", ufficio: "TAR Campania",
@@ -138,7 +138,7 @@ function inserisciProvaTappa4(db) {
   const vuoto = db.prepare("SELECT (SELECT COUNT(*) FROM fascicoli) + (SELECT COUNT(*) FROM segnalazioni) AS n").get().n === 0;
   if (!vuoto) return false;
   const utente = (nomeUtente) => db.prepare("SELECT id FROM utenti WHERE nome_utente = ?").get(nomeUtente)?.id;
-  if (!utente("a.ferrara")) return false;
+  if (!utente("d.carlomusto")) return false;
   const giorniFa = (n) => Date.now() - n * 86_400_000;
 
   // Fascicoli: uno fuori da 35 giorni (scatterà il promemoria), uno in consegna, uno in archivio
@@ -147,11 +147,11 @@ function inserisciProvaTappa4(db) {
   insF.run("1234/2025", "Kone Ibrahim", "consultazione", utente("m.deluca"), null, giorniFa(35));
   insM.run("1234/2025", giorniFa(35), utente("m.deluca"), "Preso dall'archivio da Avv. Marco De Luca");
   const dalConsegna = giorniFa(0);
-  insF.run("0987/2024", "Rossi Antonio", "consegna", utente("p.russo"), utente("a.ferrara"), dalConsegna);
-  insM.run("0987/2024", giorniFa(3), utente("p.russo"), "Preso dall'archivio da Avv. Paolo Russo");
-  insM.run("0987/2024", giorniFa(0), utente("p.russo"), "Consegnato a Anna Ferrara, in attesa di conferma");
+  insF.run("0987/2024", "Rossi Antonio", "consegna", utente("l.migliaccio"), utente("d.carlomusto"), dalConsegna);
+  insM.run("0987/2024", giorniFa(3), utente("l.migliaccio"), "Preso dall'archivio da Avv. Luigi Migliaccio");
+  insM.run("0987/2024", giorniFa(0), utente("l.migliaccio"), "Consegnato a Daniela Carlomusto, in attesa di conferma");
   db.prepare(`INSERT INTO notifiche (utente_id, tipo, testo, chiave, creata, link) VALUES (?, 'fascicolo', ?, ?, ?, ?)`)
-    .run(utente("a.ferrara"), "Avv. Paolo Russo ti ha consegnato il fascicolo 0987/2024: conferma di averlo ricevuto",
+    .run(utente("d.carlomusto"), "Avv. Luigi Migliaccio ti ha consegnato il fascicolo 0987/2024: conferma di averlo ricevuto",
       `fasc-conf@0987/2024@${dalConsegna}`, Date.now(), "/fascicoli?n=0987%2F2024");
   insF.run("1502/2026", "Hossain Rahim", "archivio", null, null, giorniFa(10));
   insM.run("1502/2026", giorniFa(10), utente("g.esposito"), "Registrato per la prima volta");
@@ -160,12 +160,12 @@ function inserisciProvaTappa4(db) {
   const insS = db.prepare(`INSERT INTO segnalazioni (da_id, oggetto, testo, priorita, scadenza_id, fascicolo, creata)
     VALUES (?, ?, ?, ?, ?, ?, ?)`);
   const insA = db.prepare("INSERT INTO segnalazioni_a (segnalazione_id, utente_id, letta) VALUES (?, ?, ?)");
-  const s1 = insS.run(utente("p.russo"), "Controlla la memoria prima di mercoledì",
+  const s1 = insS.run(utente("l.migliaccio"), "Controlla la memoria prima di mercoledì",
     "Ho lasciato la bozza nella cartella condivisa. Mi servono le tue correzioni entro martedì sera.",
     "importante", null, "0987/2024", giorniFa(0)).lastInsertRowid;
-  insA.run(s1, utente("a.ferrara"), null);
+  insA.run(s1, utente("d.carlomusto"), null);
   insA.run(s1, utente("l.romano"), giorniFa(0));
-  const s2 = insS.run(utente("a.ferrara"), "Telefonata del cliente Kone",
+  const s2 = insS.run(utente("d.carlomusto"), "Telefonata del cliente Kone",
     "Ha chiamato il cliente: richiama nel pomeriggio per l'appuntamento.", "normale", null, "", giorniFa(1)).lastInsertRowid;
   insA.run(s2, utente("m.deluca"), null);
   return true;
@@ -180,9 +180,9 @@ function inserisciProvaCategorie(db) {
   const utente = (nomeUtente) => db.prepare("SELECT id FROM utenti WHERE nome_utente = ?").get(nomeUtente)?.id;
   const squadre = {
     Immigrazione: [["g.esposito", 1], ["l.romano", 0]],
-    Civile: [["p.russo", 1], ["m.deluca", 0]],
+    Civile: [["l.migliaccio", 1], ["m.deluca", 0]],
     Penale: [["m.deluca", 1]],
-    "Infortunistica stradale": [["p.russo", 1], ["l.romano", 0]],
+    "Infortunistica stradale": [["l.migliaccio", 1], ["l.romano", 0]],
   };
   const ins = db.prepare("INSERT INTO categorie_squadre (materia, utente_id, referente) VALUES (?, ?, ?)");
   let fatto = false;

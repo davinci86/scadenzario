@@ -75,13 +75,13 @@ test("la durata dei backup: solo numeri sensati; si annota nel registro", async 
 test("ripristino: i dati tornano indietro, il registro no, e prima si salva una copia", async (t) => {
   cartelleDiProva(t);
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const anna = (await accedi(indirizzo, "a.ferrara")).cookie;
-  const paolo = (await accedi(indirizzo, "p.russo")).cookie;
+  const anna = (await accedi(indirizzo, "d.carlomusto")).cookie;
+  const paolo = (await accedi(indirizzo, "l.migliaccio")).cookie;
   const backup = B.faiBackup(db, { tipo: "manuale" });
 
   // Dopo il backup: una scadenza cancellata (per finta: cambiata) e una nuova segnalazione
   db.prepare("UPDATE scadenze SET cliente = 'CAMBIATO DOPO' WHERE id = 1").run();
-  await invia(indirizzo, "/segnalazioni", paolo, { a: db.prepare("SELECT id FROM utenti WHERE nome_utente = 'a.ferrara'").get().id, oggetto: "Dopo", testo: "x" });
+  await invia(indirizzo, "/segnalazioni", paolo, { a: db.prepare("SELECT id FROM utenti WHERE nome_utente = 'd.carlomusto'").get().id, oggetto: "Dopo", testo: "x" });
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM segnalazioni").get().n, 1);
 
   // La pagina di conferma mostra il confronto
@@ -104,7 +104,7 @@ test("ripristino: i dati tornano indietro, il registro no, e prima si salva una 
   // La copia "prima del ripristino" esiste e contiene il dato cambiato
   assert.ok(B.elencoBackup().some((b) => b.tipo === "prima-del-ripristino"));
 
-  // Anna resta dentro, Paolo deve rientrare
+  // Daniela resta dentro, Luigi deve rientrare
   assert.equal((await apri(indirizzo, "/admin/backup", anna)).status, 200);
   assert.equal((await apri(indirizzo, "/", paolo)).status, 302);
 });
@@ -124,7 +124,7 @@ test("un backup rovinato non si ripristina e non cambia niente", async (t) => {
 test("backup: solo l'Admin; niente percorsi strani", async (t) => {
   cartelleDiProva(t, { conNas: false });
   const { db, indirizzo } = await avviaApp(t);
-  const editor = (await accedi(indirizzo, "p.russo")).cookie;
+  const editor = (await accedi(indirizzo, "l.migliaccio")).cookie;
   assert.equal((await apri(indirizzo, "/admin/backup", editor)).status, 403);
   assert.equal((await invia(indirizzo, "/admin/backup", editor, {})).status, 403);
   assert.equal(B.ripristina(db, "../../dati/scadenzario.db", { admin: { id: 1 } }), "Backup non trovato.");

@@ -17,7 +17,7 @@ const notificheDi = (db, nomeUtente) =>
 // ── Blocco dello schermo ──
 test("«Blocca» blocca subito: il server rifiuta tutto finché non si reinserisce la password", async (t) => {
   const { indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "p.russo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio");
   await invia(indirizzo, "/blocca", cookie, []);
   assert.equal((await apri(indirizzo, "/scadenzario", cookie)).status, 423);
   const api = await fetch(indirizzo + "/api/notifiche", { headers: { cookie, "X-Automatico": "1" } });
@@ -42,7 +42,7 @@ test("dopo 5 tentativi di sblocco sbagliati si viene fatti uscire", async (t) =>
 
 test("lo sblocco non manda mai su un altro sito", async (t) => {
   const { indirizzo } = await avviaApp(t);
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
   await invia(indirizzo, "/blocca", cookie, []);
   const r = await invia(indirizzo, "/sblocca", cookie, [["password", "demo"], ["torna", "//sito-malevolo.example"]]);
   assert.equal(r.headers.get("location"), "/");
@@ -50,7 +50,7 @@ test("lo sblocco non manda mai su un altro sito", async (t) => {
 
 test("il controllo automatico delle notifiche non conta come attività", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
   const prima = Date.now() - 5 * 60_000;
   db.prepare("UPDATE sessioni SET ultima_attivita = ?").run(prima);
   await fetch(indirizzo + "/api/notifiche", { headers: { cookie, "X-Automatico": "1" } });
@@ -59,7 +59,7 @@ test("il controllo automatico delle notifiche non conta come attività", async (
 
 test("la sessione finisce comunque la notte", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
   // Sessione nata due giorni fa alle 10: almeno una notte (alle 2:00) è passata.
   // (Con "ieri" il test falliva se lanciato tra mezzanotte e le 2.)
   const ieri = new Date(); ieri.setDate(ieri.getDate() - 2); ieri.setHours(10, 0, 0, 0);
@@ -72,9 +72,9 @@ test("la sessione finisce comunque la notte", async (t) => {
 test("chi cambia lo stato non riceve la notifica; il resto della squadra sì", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "m.deluca");
-  const s = scadenza(db, "Kone Ibrahim"); // squadra: Ferrara e De Luca
+  const s = scadenza(db, "Kone Ibrahim"); // squadra: Carlomusto e De Luca
   await invia(indirizzo, `/scadenze/${s.id}/stato`, cookie, [["stato", "Da depositare"]]);
-  assert.match(notificheDi(db, "a.ferrara").at(-1).testo, /ha portato lo stato a «Da depositare»/);
+  assert.match(notificheDi(db, "d.carlomusto").at(-1).testo, /ha portato lo stato a «Da depositare»/);
   assert.equal(notificheDi(db, "m.deluca").length, 0);
 });
 
@@ -83,12 +83,12 @@ test("«Letto» vale solo per le proprie notifiche", async (t) => {
   const deluca = (await accedi(indirizzo, "m.deluca")).cookie;
   const s = scadenza(db, "Kone Ibrahim");
   await invia(indirizzo, `/scadenze/${s.id}/nota`, deluca, [["nota", "Bozza pronta"]]);
-  const n = notificheDi(db, "a.ferrara").at(-1);
-  // De Luca prova a segnare come letta la notifica di Ferrara: non succede nulla
+  const n = notificheDi(db, "d.carlomusto").at(-1);
+  // De Luca prova a segnare come letta la notifica di Carlomusto: non succede nulla
   await invia(indirizzo, `/notifiche/${n.id}/letta`, deluca, []);
   assert.equal(db.prepare("SELECT letta FROM notifiche WHERE id = ?").get(n.id).letta, null);
-  const ferrara = (await accedi(indirizzo, "a.ferrara")).cookie;
-  await invia(indirizzo, `/notifiche/${n.id}/letta`, ferrara, []);
+  const carlomusto = (await accedi(indirizzo, "d.carlomusto")).cookie;
+  await invia(indirizzo, `/notifiche/${n.id}/letta`, carlomusto, []);
   assert.notEqual(db.prepare("SELECT letta FROM notifiche WHERE id = ?").get(n.id).letta, null);
 });
 
@@ -120,9 +120,9 @@ test("scadenza senza squadra: il promemoria va ad Admin ed Editor, con «Da asse
   const d = `${domani.getFullYear()}-${String(domani.getMonth() + 1).padStart(2, "0")}-${String(domani.getDate()).padStart(2, "0")}`;
   db.prepare("UPDATE scadenze SET data = ? WHERE id = ?").run(d, s.id);
   generaPromemoria(db);
-  const n = notificheDi(db, "p.russo").find((x) => x.scadenza_id === s.id);
+  const n = notificheDi(db, "l.migliaccio").find((x) => x.scadenza_id === s.id);
   assert.match(n.testo, /^Da assegnare · Scade domani/);
-  assert.ok(notificheDi(db, "a.ferrara").some((x) => x.scadenza_id === s.id));
+  assert.ok(notificheDi(db, "d.carlomusto").some((x) => x.scadenza_id === s.id));
   assert.ok(!notificheDi(db, "m.deluca").some((x) => x.scadenza_id === s.id)); // collaboratore: no
 });
 
@@ -165,9 +165,9 @@ test("il login registra l'entrata, «Esci» l'uscita", async (t) => {
 
 test("il registro degli ingressi lo vedono l'Admin e i titolari, non gli altri", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   assert.equal((await apri(indirizzo, "/ingressi", admin)).status, 200);
-  assert.equal((await apri(indirizzo, "/ingressi", (await accedi(indirizzo, "m.deluca")).cookie)).status, 200); // titolare
+  assert.equal((await apri(indirizzo, "/ingressi", (await accedi(indirizzo, "l.migliaccio")).cookie)).status, 200); // titolare
   const esposito = (await accedi(indirizzo, "g.esposito")).cookie;
   assert.equal((await apri(indirizzo, "/ingressi", esposito)).status, 403);
   // L'Admin le assegna la qualifica di titolare
@@ -177,10 +177,10 @@ test("il registro degli ingressi lo vedono l'Admin e i titolari, non gli altri",
 
 test("solo l'Admin può assegnare la qualifica di titolare", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const editor = (await accedi(indirizzo, "p.russo")).cookie;
-  const r = await invia(indirizzo, `/admin/utenti/${id(db, "p.russo")}/titolare`, editor, []);
+  const editor = (await accedi(indirizzo, "l.migliaccio")).cookie;
+  const r = await invia(indirizzo, `/admin/utenti/${id(db, "g.esposito")}/titolare`, editor, []);
   assert.equal(r.status, 403);
-  assert.equal(db.prepare("SELECT titolare FROM utenti WHERE nome_utente = 'p.russo'").get().titolare, 0);
+  assert.equal(db.prepare("SELECT titolare FROM utenti WHERE nome_utente = 'g.esposito'").get().titolare, 0);
 });
 
 // ── Profilo ──

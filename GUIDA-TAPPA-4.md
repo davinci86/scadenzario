@@ -6,9 +6,9 @@ Avvia con `npm run dev`. Al primo avvio vengono creati alcuni fascicoli e segnal
 di prova (dati inventati).
 
 **Segnalazioni**
-1. Entra come **a.ferrara**: in dashboard, in cima, c'è la segnalazione *importante* di
-   Paolo Russo. Nel menu, accanto a «Segnalazioni», il numerino di quelle da leggere.
-2. Premi **Letto**. Poi esci, entra come **p.russo** → Segnalazioni → **Inviate**:
+1. Entra come **d.carlomusto**: in dashboard, in cima, c'è la segnalazione *importante* di
+   Luigi Migliaccio. Nel menu, accanto a «Segnalazioni», il numerino di quelle da leggere.
+2. Premi **Letto**. Poi esci, entra come **l.migliaccio** → Segnalazioni → **Inviate**:
    vedi chi l'ha letta e quando (conferma di lettura).
 3. **+ Segnala a un collega**: si apre una finestra sopra la pagina. Scegli uno o più
    destinatari, oggetto, messaggio, priorità; puoi collegarla a una scadenza o a un
@@ -20,7 +20,7 @@ di prova (dati inventati).
 5. Apri **Registro**: c'è «Inviata a…» e «Letta…», ma mai il testo.
 
 **Fascicoli**
-1. Come **a.ferrara**: in dashboard c'è «Fascicoli da confermare» (Paolo ti ha consegnato
+1. Come **d.carlomusto**: in dashboard c'è «Fascicoli da confermare» (Luigi ti ha consegnato
    il 0987/2024). Premi **Confermo di averlo ricevuto**: ora risulta a te.
 2. Menu **Fascicoli** → scrivi `1234/2025`: ce l'ha Marco De Luca da 35 giorni
    (etichetta arancione: ha superato i 30 giorni, e ha ricevuto il promemoria).

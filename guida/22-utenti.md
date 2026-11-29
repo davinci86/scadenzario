@@ -6,9 +6,9 @@ ruoli: admin
 # I ruoli
 - **Admin**: gestisce tutto (utenti, catalogo, impostazioni, backup, verifiche dei termini).
 - **Editor**: inserisce e modifica le scadenze, assegna le persone, corregge le date.
-- **Collaboratore**: vede tutto lo scadenzario e lavora sulle attività in cui è coinvolto.
+- **Utente**: il ruolo base, per tutti gli altri. Vede tutto lo scadenzario e lavora sulle attività in cui è coinvolto.
 
-La qualifica di **titolare** si aggiunge al ruolo e permette di vedere gli Ingressi.
+Il ruolo dice solo **cosa si può fare nell'app**; la posizione nello studio (Titolare, Avvocato, Collaboratore, Praticante, Segreteria) è la **qualifica**, che si scrive a parte. La qualifica di **titolare** si aggiunge al ruolo e permette di vedere gli Ingressi.
 
 # Nuovo utente
 **+ Nuovo utente**: nome, nome utente, ruolo e una **password provvisoria**, da comunicare di persona. Al primo accesso la persona sceglie la sua.

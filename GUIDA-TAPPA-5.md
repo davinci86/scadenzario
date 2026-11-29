@@ -7,7 +7,7 @@
 1. Avvia con `npm run dev`. All'avvio il server fa subito un backup **automatico**,
    uno **giornaliero** e uno **mensile** (non ce n'erano ancora). Li trovi in
    `dati/backup/`: sono file `.db.gz`, cioè il database compresso.
-2. Entra come **a.ferrara** → menu **Backup**: elenco, stato, "per quanto tenerli".
+2. Entra come **d.carlomusto** → menu **Backup**: elenco, stato, "per quanto tenerli".
 3. **Fai un backup adesso**.
 4. Cambia lo stato di una scadenza. Entro 10 minuti compare un nuovo backup automatico.
    Se non cambi niente, non ne compaiono altri: un backup uguale al precedente non serve.
@@ -200,8 +200,8 @@ Il testo viene sempre ripulito prima di mostrarlo: nessuno può inserire codice 
 Al **primo accesso** (anche dopo il cambio della password provvisoria) parte un tour sulla
 dashboard: oscura lo schermo, illumina una zona alla volta e la spiega in un fumetto
 (Avanti / Indietro / Salta; frecce e Esc da tastiera). È **diverso per ruolo**: il
-Collaboratore vede 12 passi, l'Editor anche Nuova scadenza, l'Admin anche Utenti, Registro,
-Backup e Impostazioni (18 passi). Finito o saltato, non riparte più da solo; si rivede da
+Utente vede 9 passi, l'Editor anche Nuova scadenza, l'Admin anche Utenti, Registro,
+Backup e Impostazioni (15 passi). Finito o saltato, non riparte più da solo; si rivede da
 **menu sul nome → Rivedi il tutorial** oppure dal pulsante nella Guida.
 
 ## Da fare prima della messa in servizio
@@ -221,3 +221,17 @@ src/views/tutorial.js      i passi del tutorial per ruolo (testi qui)
 public/js/tutorial.js      il tour sullo schermo
 test/guida.test.js
 ```
+
+# Correzione: i nomi dei ruoli
+
+Il ruolo base si chiamava «Collaboratore», ma in uno studio legale il collaboratore è una
+figura precisa (un avvocato non centrale, sottoposto al titolare): non può essere il nome di
+un livello di permessi, né coincidere con il titolare. Ora:
+
+- **Ruolo** (cosa si può fare nell'app): **Admin**, **Editor**, **Utente**.
+- **Qualifica** (la posizione nello studio, testo libero): Titolare, Avvocato, Collaboratore,
+  Praticante, Segreteria…
+
+Nel codice il ruolo base resta `collab` (cambia solo il nome mostrato, in `src/views/html.js`).
+Nei dati di prova il titolare ora è l'Avv. Luigi Migliaccio (Editor) e l'Avv. Marco De Luca è un
+collaboratore esterno con ruolo Utente.

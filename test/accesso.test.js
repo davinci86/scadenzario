@@ -36,24 +36,24 @@ const apri = (indirizzo, percorso, cookie) =>
 
 test("con la password giusta si entra e la dashboard saluta per nome", async (t) => {
   const { indirizzo } = await avviaApp(t);
-  const { risposta, cookie } = await accedi(indirizzo, "a.ferrara", "demo");
+  const { risposta, cookie } = await accedi(indirizzo, "d.carlomusto", "demo");
   assert.equal(risposta.status, 302);
   assert.equal(risposta.headers.get("location"), "/");
 
   const dashboard = await apri(indirizzo, "/", cookie);
   assert.equal(dashboard.status, 200);
-  assert.match(await dashboard.text(), /Anna/);
+  assert.match(await dashboard.text(), /Daniela/);
 });
 
 test("il nome utente non distingue maiuscole e minuscole", async (t) => {
   const { indirizzo } = await avviaApp(t);
-  const { risposta } = await accedi(indirizzo, "A.Ferrara", "demo");
+  const { risposta } = await accedi(indirizzo, "D.Carlomusto", "demo");
   assert.equal(risposta.status, 302);
 });
 
 test("con la password sbagliata non si entra", async (t) => {
   const { indirizzo } = await avviaApp(t);
-  const { risposta, cookie } = await accedi(indirizzo, "a.ferrara", "sbagliata");
+  const { risposta, cookie } = await accedi(indirizzo, "d.carlomusto", "sbagliata");
   assert.equal(risposta.status, 401);
   assert.equal(cookie, null);
   assert.match(await risposta.text(), /Nome utente o password non corretti/);
@@ -75,14 +75,14 @@ test("un collaboratore non può aprire la pagina degli utenti", async (t) => {
 
 test("un editor non può aprire la pagina degli utenti", async (t) => {
   const { indirizzo } = await avviaApp(t);
-  const { cookie } = await accedi(indirizzo, "p.russo", "demo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio", "demo");
   const risposta = await apri(indirizzo, "/admin/utenti", cookie);
   assert.equal(risposta.status, 403);
 });
 
 test("l'admin apre la pagina degli utenti", async (t) => {
   const { indirizzo } = await avviaApp(t);
-  const { cookie } = await accedi(indirizzo, "a.ferrara", "demo");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto", "demo");
   const risposta = await apri(indirizzo, "/admin/utenti", cookie);
   assert.equal(risposta.status, 200);
   assert.match(await risposta.text(), /Dott\. Luca Romano/);
@@ -90,7 +90,7 @@ test("l'admin apre la pagina degli utenti", async (t) => {
 
 test("registro: niente accessi e uscite (a richiesta sì), tentativi falliti sempre; solo Admin", async (t) => {
   const { indirizzo } = await avviaApp(t);
-  const { cookie } = await accedi(indirizzo, "a.ferrara", "demo");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto", "demo");
   const risposta = await apri(indirizzo, "/admin/registro", cookie);
   assert.equal(risposta.status, 200);
   // Di solito accessi e uscite non si vedono (riempirebbero il registro)…
@@ -100,7 +100,7 @@ test("registro: niente accessi e uscite (a richiesta sì), tentativi falliti sem
   // Un tentativo sbagliato si vede sempre
   await accedi(indirizzo, "l.romano", "sbagliata");
   assert.match(await (await apri(indirizzo, "/admin/registro", cookie)).text(), /Accesso fallito/);
-  const editor = await accedi(indirizzo, "p.russo", "demo");
+  const editor = await accedi(indirizzo, "l.migliaccio", "demo");
   assert.equal((await apri(indirizzo, "/admin/registro", editor.cookie)).status, 403);
 });
 
@@ -130,7 +130,7 @@ test("un utente disattivato non può entrare", async (t) => {
 
 test("dopo il periodo di inattività lo schermo si blocca (la sessione resta, ma serve la password)", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const { cookie } = await accedi(indirizzo, "a.ferrara", "demo");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto", "demo");
   // Facciamo finta che l'ultima attività sia di 11 minuti fa (il blocco predefinito è a 10)
   db.prepare("UPDATE sessioni SET ultima_attivita = ?").run(Date.now() - 11 * 60_000);
   const risposta = await apri(indirizzo, "/", cookie);
@@ -140,8 +140,8 @@ test("dopo il periodo di inattività lo schermo si blocca (la sessione resta, ma
 
 test("un nome con caratteri speciali viene mostrato come testo, non eseguito", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  db.prepare("UPDATE utenti SET nome = '<script>alert(1)</script>' WHERE nome_utente = 'a.ferrara'").run();
-  const { cookie } = await accedi(indirizzo, "a.ferrara", "demo");
+  db.prepare("UPDATE utenti SET nome = '<script>alert(1)</script>' WHERE nome_utente = 'd.carlomusto'").run();
+  const { cookie } = await accedi(indirizzo, "d.carlomusto", "demo");
   const html = await (await apri(indirizzo, "/admin/utenti", cookie)).text();
   assert.equal(html.includes("<script>alert(1)</script>"), false);
   assert.match(html, /&lt;script&gt;/);
@@ -154,6 +154,6 @@ test("il tema chiaro/scuro è una scelta personale che resta salvata", async (t)
   await fetch(indirizzo + "/preferenze/tema", { method: "POST", redirect: "manual", headers: { cookie } });
   assert.match(await (await apri(indirizzo, "/", cookie)).text(), /data-tema="scuro"/);
   // Un altro utente resta con il tema chiaro
-  const altro = (await accedi(indirizzo, "a.ferrara", "demo")).cookie;
+  const altro = (await accedi(indirizzo, "d.carlomusto", "demo")).cookie;
   assert.match(await (await apri(indirizzo, "/", altro)).text(), /data-tema="chiaro"/);
 });

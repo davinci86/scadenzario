@@ -14,7 +14,7 @@ const squadraDi = (db, sid) => db.prepare("SELECT utente_id FROM squadre WHERE s
 
 test("un Editor inserisce una scadenza scegliendo l'atto: la data la calcola l'app", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "p.russo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio");
   const atto = db.prepare("SELECT * FROM atti WHERE nome = 'Ricorso al TAR'").get();
 
   const r = await invia(indirizzo, "/scadenze", cookie, [
@@ -33,7 +33,7 @@ test("un Editor inserisce una scadenza scegliendo l'atto: la data la calcola l'a
 
 test("se manca la data di notifica, il modulo torna indietro con l'errore e non salva nulla", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "p.russo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio");
   const atto = db.prepare("SELECT id FROM atti LIMIT 1").get();
   const r = await invia(indirizzo, "/scadenze", cookie, [["tipo", "scadenza"], ["atto", String(atto.id)], ["cliente", "Senza Data"]]);
   assert.equal(r.status, 400);
@@ -43,7 +43,7 @@ test("se manca la data di notifica, il modulo torna indietro con l'errore e non 
 
 test("un atto fuori catalogo resta da verificare, e solo l'Admin può confermarlo", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const editor = (await accedi(indirizzo, "p.russo")).cookie;
+  const editor = (await accedi(indirizzo, "l.migliaccio")).cookie;
   await invia(indirizzo, "/scadenze", editor, [
     ["tipo", "scadenza"], ["atto", "altro"], ["cliente", "Atto Raro"], ["attivita", "Istanza particolare"],
     ["termine_altro", "15"], ["feriale_altro", "1"], ["data_evento", "2026-07-25"],
@@ -54,14 +54,14 @@ test("un atto fuori catalogo resta da verificare, e solo l'Admin può confermarl
 
   const r1 = await invia(indirizzo, `/scadenze/${s.id}/verifica`, editor, []);
   assert.equal(r1.status, 403);
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   await invia(indirizzo, `/scadenze/${s.id}/verifica`, admin, []);
   assert.equal(scadenza(db, "Atto Raro").da_verificare, 0);
 });
 
 test("con 'Forza la data a mano' si salva la data scritta", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
   await invia(indirizzo, "/scadenze", cookie, [
     ["tipo", "scadenza"], ["atto", "altro"], ["cliente", "Data Forzata"], ["attivita", "X"],
     ["termine_altro", "manuale"], ["data", "2026-11-20"],
@@ -71,7 +71,7 @@ test("con 'Forza la data a mano' si salva la data scritta", async (t) => {
   assert.equal(s.calcolo, "Data forzata a mano");
 });
 
-test("un Collaboratore non può inserire scadenze", async (t) => {
+test("un Utente (ruolo base) non può inserire scadenze", async (t) => {
   const { indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "m.deluca");
   assert.equal((await apri(indirizzo, "/scadenze/nuova", cookie)).status, 403);
@@ -79,7 +79,7 @@ test("un Collaboratore non può inserire scadenze", async (t) => {
   assert.equal(r.status, 403);
 });
 
-test("un Collaboratore cambia lo stato solo delle scadenze in cui è coinvolto", async (t) => {
+test("un Utente (ruolo base) cambia lo stato solo delle scadenze in cui è coinvolto", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "m.deluca");
   const sua = scadenza(db, "Kone Ibrahim");     // De Luca è nella squadra
@@ -106,7 +106,7 @@ test("ogni cambio di stato finisce nello storico e nel registro", async (t) => {
 
 test("la correzione a mano della data senza motivo viene rifiutata", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "p.russo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio");
   const s = scadenza(db, "Popescu Elena");
   const r = await invia(indirizzo, `/scadenze/${s.id}/correggi`, cookie, [["data", "2027-01-15"], ["motivo", ""]]);
   assert.match(r.headers.get("location"), /errore=/);
@@ -118,7 +118,7 @@ test("la correzione a mano della data senza motivo viene rifiutata", async (t) =
   assert.equal(dopo.correzione_manuale, "Termine prorogato dal giudice");
 });
 
-test("un Collaboratore non può correggere le date", async (t) => {
+test("un Utente (ruolo base) non può correggere le date", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "m.deluca");
   const s = scadenza(db, "Kone Ibrahim");
@@ -128,7 +128,7 @@ test("un Collaboratore non può correggere le date", async (t) => {
 
 test("assegnare una scadenza senza squadra: la prima persona diventa referente", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
   const s = scadenza(db, "Traoré Moussa");
   assert.deepEqual(squadraDi(db, s.id), []);
   await invia(indirizzo, `/scadenze/${s.id}/squadra`, cookie, [["utente", String(id(db, "g.esposito"))]]);
@@ -138,10 +138,10 @@ test("assegnare una scadenza senza squadra: la prima persona diventa referente",
 
 test("togliendo il referente, il ruolo passa a un altro della squadra", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
-  const s = scadenza(db, "Kone Ibrahim"); // referente De Luca, squadra Ferrara + De Luca
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
+  const s = scadenza(db, "Kone Ibrahim"); // referente De Luca, squadra Carlomusto + De Luca
   await invia(indirizzo, `/scadenze/${s.id}/squadra/togli`, cookie, [["utente", String(id(db, "m.deluca"))]]);
-  assert.equal(scadenza(db, "Kone Ibrahim").referente_id, id(db, "a.ferrara"));
+  assert.equal(scadenza(db, "Kone Ibrahim").referente_id, id(db, "d.carlomusto"));
 });
 
 test("rinviare un'udienza crea la nuova udienza con la stessa squadra", async (t) => {
@@ -160,7 +160,7 @@ test("rinviare un'udienza crea la nuova udienza con la stessa squadra", async (t
 
 test("ricalcolare dalla decorrenza applica la regola del catalogo e toglie la correzione manuale", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "p.russo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio");
   const s = scadenza(db, "Hossain Rahim"); // Ricorso al TAR, 60 giorni
   await invia(indirizzo, `/scadenze/${s.id}/ricalcola`, cookie, [["data_evento", "2026-10-01"]]);
   const dopo = scadenza(db, "Hossain Rahim");
@@ -170,7 +170,7 @@ test("ricalcolare dalla decorrenza applica la regola del catalogo e toglie la co
 
 test("il filtro 'Da assegnare' mostra solo le scadenze senza squadra", async (t) => {
   const { indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
   const html = await (await apri(indirizzo, "/scadenzario?persona=nessuno", cookie)).text();
   assert.match(html, /Traoré Moussa/);
   assert.doesNotMatch(html, /Kone Ibrahim/);
@@ -178,14 +178,14 @@ test("il filtro 'Da assegnare' mostra solo le scadenze senza squadra", async (t)
 
 test("le scadenze chiuse non compaiono, a meno di chiederlo", async (t) => {
   const { indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
   assert.doesNotMatch(await (await apri(indirizzo, "/scadenzario", cookie)).text(), /Mendez Lucia/);
   assert.match(await (await apri(indirizzo, "/scadenzario?chiuse=1", cookie)).text(), /Mendez Lucia/);
 });
 
 test("la dashboard dell'Admin mostra da assegnare e da verificare; quella di un collaboratore no", async (t) => {
   const { indirizzo } = await avviaApp(t, { conDati: true });
-  const admin = await (await apri(indirizzo, "/", (await accedi(indirizzo, "a.ferrara")).cookie)).text();
+  const admin = await (await apri(indirizzo, "/", (await accedi(indirizzo, "d.carlomusto")).cookie)).text();
   assert.match(admin, /Da assegnare/);
   assert.match(admin, /Termini da verificare/);
   const collab = await (await apri(indirizzo, "/", (await accedi(indirizzo, "l.romano")).cookie)).text();
@@ -195,7 +195,7 @@ test("la dashboard dell'Admin mostra da assegnare e da verificare; quella di un 
 
 test("l'anteprima del calcolo risponde con la data e la spiegazione", async (t) => {
   const { indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "p.russo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio");
   const r = await apri(indirizzo, "/api/termine?giorni=30&feriale=1&data=2026-07-20", cookie);
   const dati = await r.json();
   assert.equal(dati.data, "2026-09-21");
@@ -204,7 +204,7 @@ test("l'anteprima del calcolo risponde con la data e la spiegazione", async (t) 
 
 test("per il pannello laterale il server manda solo il dettaglio, senza la pagina intorno", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "a.ferrara");
+  const { cookie } = await accedi(indirizzo, "d.carlomusto");
   const s = scadenza(db, "Kone Ibrahim");
   const html = await (await fetch(`${indirizzo}/scadenze/${s.id}`, { headers: { cookie, "X-Parziale": "1" } })).text();
   assert.doesNotMatch(html, /<html/);
@@ -213,7 +213,7 @@ test("per il pannello laterale il server manda solo il dettaglio, senza la pagin
 
 test("un'azione dal pannello risponde in JSON, anche con l'errore", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "p.russo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio");
   const s = scadenza(db, "Popescu Elena");
   const r = await fetch(`${indirizzo}/scadenze/${s.id}/correggi`, {
     method: "POST",
@@ -226,7 +226,7 @@ test("un'azione dal pannello risponde in JSON, anche con l'errore", async (t) =>
 
 test("dalla finestra di inserimento, una scadenza salvata risponde con il suo numero", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
-  const { cookie } = await accedi(indirizzo, "p.russo");
+  const { cookie } = await accedi(indirizzo, "l.migliaccio");
   const r = await fetch(`${indirizzo}/scadenze`, {
     method: "POST",
     headers: { cookie, "X-Parziale": "1", "content-type": "application/x-www-form-urlencoded" },

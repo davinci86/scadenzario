@@ -20,7 +20,7 @@ Prove da fare:
 
 1. Entra come **m.deluca**: in dashboard c'è **Da leggere** con i promemoria; la **campanella**
    in alto mostra il numero. Premi **Letto**: il numero scende.
-2. Apri una seconda finestra del browser come **a.ferrara**, cambia lo stato della scadenza
+2. Apri una seconda finestra del browser come **d.carlomusto**, cambia lo stato della scadenza
    "Kone Ibrahim". Entro 30 secondi la campanella di De Luca si aggiorna e **suona una volta**.
    (Il browser fa suonare solo dopo che hai cliccato almeno una volta nella pagina.)
 3. Clicca sul tuo **nome** in alto a destra: si apre un menu con *Il mio profilo*,

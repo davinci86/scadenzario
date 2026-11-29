@@ -16,7 +16,7 @@ test("il testo semplice diventa pagina, senza mai far passare codice", () => {
 test("il manuale mostra a ognuno le pagine del suo ruolo", async (t) => {
   const { indirizzo } = await avviaApp(t);
   const collab = (await accedi(indirizzo, "m.deluca")).cookie;
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const perCollab = await (await apri(indirizzo, "/guida", collab)).text();
   assert.match(perCollab, /Primi passi/);
   assert.equal(perCollab.includes("Backup e ripristino"), false);
@@ -37,7 +37,7 @@ test("la ricerca trova nel manuale (secondo il ruolo) e nelle procedure", async 
 
 test("procedure dello studio: le scrive l'Admin, le leggono tutti, nel registro", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const collab = (await accedi(indirizzo, "m.deluca")).cookie;
   assert.equal((await invia(indirizzo, "/guida/studio", collab, { titolo: "Prova", testo: "Testo" })).status, 403);
   const r = await invia(indirizzo, "/guida/studio", admin, { titolo: "Come depositiamo", testo: "# Passi\n- Firma digitale <b>x</b>\n- Invio PEC" });
@@ -57,11 +57,11 @@ test("procedure dello studio: le scrive l'Admin, le leggono tutti, nel registro"
 test("tutorial: parte al primo accesso, diverso per ruolo; visto non riparte, ma si può rivedere", async (t) => {
   const { indirizzo } = await avviaApp(t);
   const collab = (await accedi(indirizzo, "m.deluca")).cookie;
-  const admin = (await accedi(indirizzo, "a.ferrara")).cookie;
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const dashCollab = await (await apri(indirizzo, "/", collab)).text();
   assert.match(dashCollab, /id="tutorial"/);
-  assert.equal(dashCollab.includes("Impostazioni&quot;"), false);  // niente passi da Admin
-  assert.match(await (await apri(indirizzo, "/", admin)).text(), /Impostazioni&quot;/);
+  assert.equal(dashCollab.includes("admin/impostazioni"), false);  // niente passi da Admin
+  assert.match(await (await apri(indirizzo, "/", admin)).text(), /admin\/impostazioni/);
   await fetch(indirizzo + "/tutorial/visto", { method: "POST", headers: { cookie: collab, "X-Parziale": "1" } });
   assert.equal((await (await apri(indirizzo, "/", collab)).text()).includes('id="tutorial"'), false);
   assert.match(await (await apri(indirizzo, "/?tutorial=1", collab)).text(), /id="tutorial"/);

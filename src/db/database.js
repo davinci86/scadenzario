@@ -136,8 +136,8 @@ function creaTabelle(db) {
     -- Le persone che possono accedere
     CREATE TABLE IF NOT EXISTS utenti (
       id                INTEGER PRIMARY KEY,
-      nome_utente       TEXT NOT NULL UNIQUE,  -- es. a.ferrara
-      nome              TEXT NOT NULL,         -- es. Anna Ferrara
+      nome_utente       TEXT NOT NULL UNIQUE,  -- es. d.carlomusto
+      nome              TEXT NOT NULL,         -- es. Daniela Carlomusto
       titolo            TEXT NOT NULL DEFAULT '', -- es. Segreteria, Avvocato
       ruolo             TEXT NOT NULL CHECK (ruolo IN ('admin', 'editor', 'collab')),
       password_hash     TEXT NOT NULL,         -- mai la password vera!
