@@ -76,10 +76,27 @@ test("il periodo si conta in giorni, il confronto con gli stessi giorni prima", 
   assert.deepEqual(intervallo(3, true, "2026-12-10"), { da: "2026-06-14", a: "2026-09-11" });
 });
 
-test("i mesi del grafico: gli ultimi n mesi, quello in corso compreso", () => {
-  const m = mesiDelPeriodo(3, 0, "2026-01-15");
-  assert.deepEqual(m.map((x) => x.chiave), ["2025-11", "2025-12", "2026-01"]);
-  assert.deepEqual(mesiDelPeriodo(3, 3, "2026-01-15").map((x) => x.chiave), ["2025-08", "2025-09", "2025-10"]);
+test("i mesi del grafico seguono il periodo: il primo può essere parziale, l'ultimo è in corso", () => {
+  const { intervallo } = require("../src/db/statistiche");
+  const m = mesiDelPeriodo(intervallo(6, false, "2026-12-10"), "2026-12-10");
+  assert.deepEqual(m.map((x) => x.chiave), ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+  assert.equal(m[0].parziale, true);
+  assert.equal(m[0].dal, 14);
+  assert.equal(m.at(-1).inCorso, true);
+});
+
+test("il totale del grafico coincide con quello delle schede", async (t) => {
+  const { db, indirizzo } = await avviaApp(t);
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
+  for (const giorni of [5, 40, 170]) {
+    const s = ricorso(db, aggiungiGiorni(oggi(), 3));
+    await invia(indirizzo, `/scadenze/${s}/stato`, admin, [["stato", "Depositato"]]);
+    // la chiusura retrodatata di "giorni" giorni
+    db.prepare("UPDATE storico SET quando = quando - ? WHERE scadenza_id = ? AND testo LIKE 'Stato:%'").run(giorni * 86400000, s);
+  }
+  const st = statisticheStudio(db, 6);
+  assert.equal(st.chiuseMesi.reduce((a, m) => a + m.entro + m.dopo, 0), st.chiuse);
+  assert.equal(st.andamento.reduce((a, m) => a + m.chiuse, 0), st.chiuse);
 });
 
 test("Admin e titolari vedono lo studio e chiunque; gli altri solo le proprie", async (t) => {

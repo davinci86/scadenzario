@@ -563,3 +563,15 @@ test/dati-campione.test.js
 - carico di lavoro: prime 5 persone, ordinabili (scadute / carico totale / di turno), «Mostra tutte»;
 - promemoria automatici superati segnati come letti da soli (`togliPromemoriaSuperati` in
   `db/notifiche.js`, chiamata dopo ogni azione riuscita sulla scadenza).
+
+## Quinta revisione: rifiniture finali
+
+- Mesi dei grafici = tutti quelli toccati dal periodo (`mesiDelPeriodo(periodo)`): il primo
+  `parziale`, l'ultimo `inCorso`; si contano solo i giorni dentro il periodo (`nelMese`), così il
+  totale dei grafici coincide con i KPI (c'è un test apposta).
+- Gruppi delle priorità: il numero è il totale vero (= KPI), con la nota «n già incluse in altre
+  categorie»; «Vedi tutte» compare anche quando ci sono attività già incluse altrove.
+- Riga del turno a parte (`turno()` in views/dashboard.js): «Tocca a te · Fase» in bordeaux,
+  «Tocca a Cognome · Fase», «In attesa di assegnazione del/della …».
+- «Dove si ferma il lavoro»: quante scadute per fase (barra divisa), «in questa fase da».
+- Nota: il tempo operativo è tempo trascorso, non ore lavorate.

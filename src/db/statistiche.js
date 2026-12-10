@@ -65,17 +65,25 @@ function intervallo(mesi, indietro = false, oggiT = oggi()) {
 }
 const dentro = (giorno, p) => giorno >= p.da && giorno <= p.a;
 
-// I mesi del grafico: gli ultimi "n" mesi, quello in corso compreso (segnato «in corso»)
-function mesiDelPeriodo(n, indietro = 0, oggiT = oggi()) {
-  const [a, m] = oggiT.split("-").map(Number);
+// I mesi del grafico: tutti quelli toccati dal periodo, dal mese in cui comincia a quello
+// in corso. Il primo è di solito PARZIALE (il periodo comincia a metà mese) e l'ultimo è
+// IN CORSO: in entrambi si contano solo i giorni dentro il periodo, così il totale del
+// grafico coincide sempre con quello delle schede in alto.
+function mesiDelPeriodo(periodo, oggiT = oggi()) {
   const elenco = [];
-  for (let i = n - 1 + indietro; i >= indietro; i--) {
-    const d = new Date(Date.UTC(a, m - 1 - i, 1));
-    const chiave = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-    elenco.push({ chiave, breve: MESI[d.getUTCMonth()], lungo: `${MESI_LUNGHI[d.getUTCMonth()]} ${d.getUTCFullYear()}`, inCorso: oggiT.startsWith(chiave) });
+  let [a, m] = periodo.da.split("-").map(Number);
+  const [af, mf] = periodo.a.split("-").map(Number);
+  while (a < af || (a === af && m <= mf)) {
+    const chiave = `${a}-${String(m).padStart(2, "0")}`;
+    const parziale = periodo.da.startsWith(chiave) && !periodo.da.endsWith("-01");
+    elenco.push({ chiave, breve: MESI[m - 1], lungo: `${MESI_LUNGHI[m - 1]} ${a}`, inCorso: oggiT.startsWith(chiave),
+      parziale, dal: parziale ? Number(periodo.da.slice(8)) : null });
+    if (++m > 12) { m = 1; a++; }
   }
   return elenco;
 }
+// Un giorno è in quel mese E dentro il periodo
+const nelMese = (giorno, m, periodo) => giorno.startsWith(m.chiave) && dentro(giorno, periodo);
 
 // Legge una volta sola lo storico, scadenza per scadenza, e ne ricava gli eventi utili.
 function eventi(db) {
@@ -137,13 +145,13 @@ function riepilogoPassaggi(passaggi, periodo, mesi, { utente = null, compito = n
   const entro = nel.filter((p) => p.entro).length;
   return {
     completati: nel.length, entro, puntualita: percentuale(entro, nel.length), tempo: media(nel.map((p) => p.giorni)), per,
-    mesi: mesi.map((m) => { const q = passaggi.filter((p) => ok(p) && p.giorno.startsWith(m.chiave)); const e = q.filter((p) => p.entro).length; return { ...m, entro: e, dopo: q.length - e }; }),
+    mesi: mesi.map((m) => { const q = passaggi.filter((p) => ok(p) && nelMese(p.giorno, m, periodo)); const e = q.filter((p) => p.entro).length; return { ...m, entro: e, dopo: q.length - e }; }),
   };
 }
 
 // Le statistiche di tutto lo studio. "filtri" = { compito, materia } per la tabella per persona.
 function statisticheStudio(db, n, filtri = {}) {
-  const periodo = intervallo(n), prima = intervallo(n, true), mesi = mesiDelPeriodo(n);
+  const periodo = intervallo(n), prima = intervallo(n, true), mesi = mesiDelPeriodo(periodo);
   const oggiT = oggi();
   const ev = eventi(db);
   const chiuse = [...ev.chiusure.values()];
@@ -173,11 +181,11 @@ function statisticheStudio(db, n, filtri = {}) {
     for (const s of ev.scadenze.values()) {
       if (s.tipo === "udienza") continue;
       const creata = giornoDi(s.creata);
-      if (creata.startsWith(m.chiave)) nuove++;
+      if (nelMese(creata, m, periodo)) nuove++;
       const chiusa = ev.chiusure.get(s.id)?.giorno;
       if (creata <= fine && s.data < fine && (!chiusa || chiusa > fine) && !(eChiuso(s.stato) && !chiusa)) arretrato++;
     }
-    const chiuseMese = chiuse.filter((c) => c.giorno.startsWith(m.chiave)).length;
+    const chiuseMese = chiuse.filter((c) => nelMese(c.giorno, m, periodo)).length;
     return { ...m, nuove, chiuse: chiuseMese, arretrato };
   });
 
@@ -185,14 +193,14 @@ function statisticheStudio(db, n, filtri = {}) {
   const fasi = {};
   for (const c of OPERATIVI) {
     const q = operative.filter((s) => s.turno === c);
-    fasi[c] = { attivita: q.length, giorni: media(q.map((s) => Math.max(0, (Date.now() - (ev.inizioTurno.get(s.id) ?? ev.scadenze.get(s.id)?.creata ?? Date.now())) / 86400000))) };
+    fasi[c] = { attivita: q.length, scadute: q.filter((s) => s.data < oggiT).length, giorni: media(q.map((s) => Math.max(0, (Date.now() - (ev.inizioTurno.get(s.id) ?? ev.scadenze.get(s.id)?.creata ?? Date.now())) / 86400000))) };
   }
 
   const tutti = riepilogoPassaggi(ev.passaggi, periodo, mesi);
   const margini = ora.filter((c) => c.entro).map((c) => c.margine);
   return {
     periodo, mesi,
-    chiuseMesi: mesi.map((m) => { const q = chiuse.filter((c) => c.giorno.startsWith(m.chiave)); const e = q.filter((c) => c.entro).length; return { ...m, entro: e, dopo: q.length - e }; }),
+    chiuseMesi: mesi.map((m) => { const q = chiuse.filter((c) => nelMese(c.giorno, m, periodo)); const e = q.filter((c) => c.entro).length; return { ...m, entro: e, dopo: q.length - e }; }),
     chiuse: ora.length, chiusePrima: prec.length,
     puntualita: percentuale(ora.filter((c) => c.entro).length, ora.length),
     puntualitaPrima: percentuale(prec.filter((c) => c.entro).length, prec.length),
@@ -216,7 +224,7 @@ function statisticheStudio(db, n, filtri = {}) {
 
 // Le statistiche di una persona
 function statistichePersona(db, n, utenteId) {
-  const periodo = intervallo(n), prima = intervallo(n, true), mesi = mesiDelPeriodo(n);
+  const periodo = intervallo(n), prima = intervallo(n, true), mesi = mesiDelPeriodo(periodo);
   const ev = eventi(db);
   const ora = riepilogoPassaggi(ev.passaggi, periodo, mesi, { utente: utenteId });
   const prec = riepilogoPassaggi(ev.passaggi, prima, mesi, { utente: utenteId });

@@ -48,8 +48,10 @@ function griglia(cima, passo) {
   for (let v = 0; v <= cima; v += passo) g += `<line class="st-griglia" x1="${SX}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="st-asse" x="${SX - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   return { g, y };
 }
-const etichettaMese = (m) => (m.inCorso ? `${m.breve}*` : m.breve);
-const titoloMese = (m) => (m.inCorso ? `${m.lungo} (in corso)` : m.lungo);
+// Mesi parziali: il primo (il periodo comincia a metà mese) e quello in corso, con l'asterisco
+const etichettaMese = (m) => (m.inCorso || m.parziale ? `${m.breve}*` : m.breve);
+const titoloMese = (m) => (m.inCorso ? `${m.lungo} (in corso)` : m.parziale ? `${m.lungo} (dal ${m.dal}: parziale)` : m.lungo);
+const notaParziali = (serie) => (serie.some((m) => m.inCorso || m.parziale) ? "<span>* mese parziale: si contano solo i giorni del periodo</span>" : "");
 const avvolgi = (svg, leggenda) => `<div class="st-grafico">${svg}<div class="st-tip" hidden></div></div>${leggenda}`;
 const barra = (dettaglio, contenuto) =>
   `<g class="st-barra" data-dettaglio="${esc(dettaglio)}" tabindex="0" aria-label="${esc(dettaglio.replaceAll("|", ", "))}">${contenuto}</g>`;
@@ -65,13 +67,13 @@ function graficoPuntualita(serie, unita) {
     const tot = s.entro + s.dopo;
     const d = tot ? `${titoloMese(s)}|Entro il termine: ${s.entro}|Dopo il termine: ${s.dopo}|Totale: ${tot} ${unita} · ${Math.round((s.entro / tot) * 100)}% entro il termine` : `${titoloMese(s)}|Nessun dato`;
     let c = `<rect class="st-bersaglio" x="${x - gap / 2}" y="${SY}" width="${bw + gap}" height="${BH}"/>`;
-    if (s.entro) c += `<rect class="st-entro${s.inCorso ? " in-corso" : ""}" x="${x}" y="${ya}" width="${bw}" height="${zero - ya}" rx="3"/>`;
-    if (s.dopo) c += `<rect class="st-dopo${s.inCorso ? " in-corso" : ""}" x="${x}" y="${yb}" width="${bw}" height="${Math.max(1, ya - yb - (s.entro ? 2 : 0))}" rx="3"/>`;
+    if (s.entro) c += `<rect class="st-entro${s.inCorso || s.parziale ? " in-corso" : ""}" x="${x}" y="${ya}" width="${bw}" height="${zero - ya}" rx="3"/>`;
+    if (s.dopo) c += `<rect class="st-dopo${s.inCorso || s.parziale ? " in-corso" : ""}" x="${x}" y="${yb}" width="${bw}" height="${Math.max(1, ya - yb - (s.entro ? 2 : 0))}" rx="3"/>`;
     c += `<text class="st-asse" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${etichettaMese(s)}</text>`;
     g += barra(d, c);
   });
   return avvolgi(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafico per mese">${g}</svg>`,
-    `<div class="st-leg"><span><i class="entro"></i>Entro il termine</span><span><i class="dopo"></i>Dopo il termine</span>${serie.some((s) => s.inCorso) ? "<span>* mese in corso</span>" : ""}</div>`);
+    `<div class="st-leg"><span><i class="entro"></i>Entro il termine</span><span><i class="dopo"></i>Dopo il termine</span>${notaParziali(serie)}</div>`);
 }
 
 // Barre affiancate per mese: nuove attività e attività chiuse
@@ -85,13 +87,13 @@ function graficoNuoveChiuse(andamento) {
     const saldo = m.chiuse - m.nuove;
     const d = `${titoloMese(m)}|Nuove: ${m.nuove}|Chiuse: ${m.chiuse}|${saldo > 0 ? `Il carico è sceso di ${saldo}` : saldo < 0 ? `Il carico è salito di ${-saldo}` : "Il carico è rimasto uguale"}`;
     let c = `<rect class="st-bersaglio" x="${x - gap / 2}" y="${SY}" width="${gw + gap}" height="${BH}"/>`;
-    if (m.nuove) c += `<rect class="st-nuove${m.inCorso ? " in-corso" : ""}" x="${x}" y="${y(m.nuove)}" width="${bw}" height="${zero - y(m.nuove)}" rx="3"/>`;
-    if (m.chiuse) c += `<rect class="st-chiuse${m.inCorso ? " in-corso" : ""}" x="${x + bw + 2}" y="${y(m.chiuse)}" width="${bw}" height="${zero - y(m.chiuse)}" rx="3"/>`;
+    if (m.nuove) c += `<rect class="st-nuove${m.inCorso || m.parziale ? " in-corso" : ""}" x="${x}" y="${y(m.nuove)}" width="${bw}" height="${zero - y(m.nuove)}" rx="3"/>`;
+    if (m.chiuse) c += `<rect class="st-chiuse${m.inCorso || m.parziale ? " in-corso" : ""}" x="${x + bw + 2}" y="${y(m.chiuse)}" width="${bw}" height="${zero - y(m.chiuse)}" rx="3"/>`;
     c += `<text class="st-asse" x="${x + gw / 2}" y="${H - 6}" text-anchor="middle">${etichettaMese(m)}</text>`;
     g += barra(d, c);
   });
   return avvolgi(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Nuove e chiuse per mese">${g}</svg>`,
-    `<div class="st-leg"><span><i class="nuove"></i>Nuove attività</span><span><i class="chiuse"></i>Attività chiuse</span>${andamento.some((m) => m.inCorso) ? "<span>* mese in corso</span>" : ""}</div>`);
+    `<div class="st-leg"><span><i class="nuove"></i>Nuove attività</span><span><i class="chiuse"></i>Attività chiuse</span>${notaParziali(andamento)}</div>`);
 }
 
 // Linea: l'arretrato a fine mese (attività con il termine superato e non chiuse)
@@ -124,8 +126,11 @@ function tempiPerPassaggio(tempi) {
 }
 function colliDiBottiglia(fasi) {
   const max = Math.max(...COMPITI.map(([c]) => fasi[c].attivita), 1);
-  return COMPITI.map(([c, nome]) => `<div class="st-fase"><span>${nome}<small>ferme da ${giorni(fasi[c].giorni)} in media</small></span>
-    ${barretta(fasi[c].attivita, max)}<span class="v">${fasi[c].attivita}</span></div>`).join("");
+  return COMPITI.map(([c, nome]) => { const f = fasi[c];
+    return `<div class="st-fase st-collo"><span>${nome}<small>in questa fase da ${giorni(f.giorni)} in media</small></span>
+    <svg class="st-barretta" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${f.attivita} attività, di cui ${f.scadute} scadute"><rect class="fondo" width="100" height="10" rx="3"/>${f.attivita ? `<rect class="pieno" width="${((f.attivita / max) * 100).toFixed(1)}" height="10" rx="3"/>` : ""}${f.scadute ? `<rect class="scaduta" width="${((f.scadute / max) * 100).toFixed(1)}" height="10" rx="3"/>` : ""}</svg>
+    <span class="v">${f.attivita}<small class="${f.scadute ? "rosso" : ""}">${f.scadute} ${f.scadute === 1 ? "scaduta" : "scadute"}</small></span></div>`; }).join("")
+    + `<div class="st-leg"><span><i class="entro"></i>Non scadute</span><span><i class="dopo"></i>Scadute</span></div>`;
 }
 const riquadroUdienze = (u, propria) => `<div class="st-udi">
   <span><small>Tenute</small><b>${u.tenute}</b></span><span><small>Rinviate</small><b>${u.rinviate}</b></span>
@@ -156,7 +161,7 @@ ${nessuno ? `<div class="st-avviso">Nel periodo scelto non ci sono ancora pratic
     <p class="st-sotto">Se le chiuse superano le nuove, il carico dello studio scende.</p>
     ${graficoNuoveChiuse(st.andamento)}</section>
   <section class="st-box"><h2>Dove si ferma il lavoro <small>adesso</small></h2>
-    <p class="st-sotto">Le attività aperte per fase, e da quanti giorni sono in quella fase. Una fase più lunga non vuol dire inefficiente: redigere richiede più tempo che depositare.</p>
+    <p class="st-sotto">Le attività aperte per fase, quante sono già scadute, e da quanti giorni sono in quella fase. Una fase più lunga non vuol dire inefficiente: redigere richiede più tempo che depositare.</p>
     ${colliDiBottiglia(st.fasi)}</section>
 </div>
 <div class="st-riga">
@@ -170,7 +175,7 @@ ${nessuno ? `<div class="st-avviso">Nel periodo scelto non ci sono ancora pratic
     <p class="st-sotto">Chiuse entro il termine o dopo. Una pratica conta una volta sola, anche se ci hanno lavorato più persone.</p>
     ${graficoPuntualita(st.chiuseMesi, "pratiche")}</section>
   <section class="st-box"><h2>Tempo medio per passaggio <small>periodo scelto</small></h2>
-    <p class="st-sotto">Da quando il passaggio diventa «di turno» a quando viene completato.</p>
+    <p class="st-sotto">Da quando il passaggio diventa «di turno» a quando viene completato. È il tempo trascorso, non le ore effettivamente lavorate.</p>
     ${tempiPerPassaggio(st.tempi)}
     <div class="st-ind">
       <span><small>Riaperte</small><b>${st.riaperte}</b><em>pratiche chiuse e poi riaperte</em></span>
@@ -212,7 +217,7 @@ ${p.completati ? "" : `<div class="st-avviso">Nel periodo scelto non ci sono anc
     <p class="st-sotto">Redazioni, correzioni e depositi completati, entro il termine della pratica o dopo.</p>
     ${graficoPuntualita(p.mesi, "passaggi")}</section>
   <section class="st-box"><h2>Tempi operativi <small>periodo scelto</small></h2>
-    <p class="st-sotto">Da quando il passaggio diventa «di turno» a quando viene completato.</p>
+    <p class="st-sotto">Da quando il passaggio diventa «di turno» a quando viene completato. È il tempo trascorso, non le ore effettivamente lavorate.</p>
     ${tempiPerPassaggio({ redattore: p.per.redattore.tempo, correttore: p.per.correttore.tempo, deposito: p.per.deposito.tempo })}</section>
 </div>
 <div class="st-riga">

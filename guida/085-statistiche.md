@@ -1,7 +1,7 @@
 titolo: Le statistiche
 ruoli: tutti
 ---
-Dal menu **Statistiche** vedi come procede il lavoro nel tempo. In alto scegli il periodo: **3, 6 o 12 mesi**, cioè gli ultimi 90, 180 o 365 giorni fino a oggi. Ogni numero è confrontato con gli **stessi giorni subito prima**: così il mese in corso non viene paragonato a mesi interi. Nei grafici il mese in corso ha l'asterisco (es. «dic*»).
+Dal menu **Statistiche** vedi come procede il lavoro nel tempo. In alto scegli il periodo: **3, 6 o 12 mesi**, cioè gli ultimi 90, 180 o 365 giorni fino a oggi. Ogni numero è confrontato con gli **stessi giorni subito prima**: così il mese in corso non viene paragonato a mesi interi. Nei grafici ci sono tutti i mesi toccati dal periodo: il primo è di solito **parziale** (il periodo comincia a metà mese) e l'ultimo è **in corso**; entrambi hanno l'asterisco (es. «giu*», «dic*») e contano solo i giorni dentro il periodo. Così il totale dei grafici coincide sempre con i numeri in alto.
 
 # Chi vede cosa
 - **Admin e titolari** vedono le statistiche di **tutto lo studio** e, scegliendo un nome dal menu in alto (o cliccandolo nella tabella), quelle di **qualsiasi persona**.
@@ -18,7 +18,7 @@ Tempi, passaggi e puntualità riguardano solo le **attività** (scadenze e ademp
 - **Entro il termine**: chiusa il giorno del termine o prima.
 - **Margine**: quanti giorni prima del termine si chiudono le pratiche chiuse in tempo. La **mediana** è il valore «di mezzo»: risente meno dei casi eccezionali.
 - **Passaggio**: una persona completa il suo turno e manda avanti la pratica. Esempio: la redattrice porta lo stato da «In elaborazione» a «Da correggere» e completa la redazione. Il passaggio va a **chi cambia lo stato**. Tornare indietro di stato non conta.
-- **Tempo del passaggio**: da quando il turno è iniziato a quando è stato completato.
+- **Tempo del passaggio**: da quando il turno è iniziato a quando è stato completato. È il **tempo trascorso**, non le ore effettivamente lavorate: chi ha più pratiche insieme può avere tempi più lunghi senza lavorare meno.
 - **Riaperte**: pratiche chiuse e poi riportate a uno stato aperto.
 - **Tempo senza assegnazione**: da quando una pratica è inserita a quando riceve un incarico che mancava. Distingue un ritardo organizzativo da un ritardo della persona incaricata.
 - **Udienze**: «tenute» quando lo stato diventa «Tenuta», «rinviate» quando si usa il rinvio; «esito da registrare» sono le udienze passate ancora aperte.
@@ -27,7 +27,7 @@ Tempi, passaggi e puntualità riguardano solo le **attività** (scadenze e ademp
 - **Nuove e chiuse per mese**: se le chiuse superano le nuove, il carico dello studio scende.
 - **Arretrato**: quante attività, a fine mese, avevano il termine superato e non erano chiuse. Se la linea scende, lo studio sta recuperando.
 - **Pratiche chiuse per mese**: entro il termine (blu) o dopo (rosso).
-- **Dove si ferma il lavoro**: quante attività sono ferme adesso in redazione, correzione e deposito, e da quanti giorni. Una fase più lunga non vuol dire inefficiente: redigere richiede più tempo che depositare.
+- **Dove si ferma il lavoro**: quante attività sono adesso in redazione, correzione e deposito, quante di queste sono già scadute (in rosso nella barra), e da quanti giorni sono in quella fase. Una fase più lunga non vuol dire inefficiente: redigere richiede più tempo che depositare.
 
 Passando il mouse su una barra o su un punto compare il dettaglio di quel mese.
 

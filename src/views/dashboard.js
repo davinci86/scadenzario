@@ -65,10 +65,23 @@ function dettaglio(s, utente) {
   const quando = s.tipo === "udienza"
     ? `${g === 0 ? "Oggi" : g === 1 ? "Domani" : `${giornoSett(s.data)} ${giornoMese(s.data)}`}${s.ora ? ` alle ${esc(s.ora)}` : ""}`
     : `Scade ${g === 0 ? "oggi" : g === 1 ? "domani" : `il ${giornoMese(s.data)}`}`;
-  const turno = s.diTurno?.attivo
-    ? (s.diTurno.id === utente.id ? `tocca a te (${COMPITI[s.turno].nome.toLowerCase()})` : `tocca a ${esc(cognome(s.diTurno.nome))} (${COMPITI[s.turno].nome.toLowerCase()})`)
-    : "";
-  return [quando, s.ufficio ? esc(s.ufficio) : "", turno].filter(Boolean).join(" · ");
+  return [quando, s.ufficio ? esc(s.ufficio) : ""].filter(Boolean).join(" · ");
+}
+
+// Di chi è il turno, su una riga a parte: «Tocca a te» si vede a colpo d'occhio,
+// distinto dalle pratiche in cui si è solo coinvolti.
+const FASE_NOME = { redattore: "Redazione", correttore: "Correzione", deposito: "Deposito", udienza: "Udienza" };
+const DELLA = { redattore: "della redazione", correttore: "della correzione", deposito: "del deposito", udienza: "dell'udienza" };
+const ICONA_PERSONA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
+const ICONA_ATTESA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function turno(s, utente) {
+  if (!s.turno) return "";
+  if (s.diTurno?.attivo) {
+    return s.diTurno.id === utente.id
+      ? `<div class="turno4 mio">${ICONA_PERSONA}Tocca a te · ${FASE_NOME[s.turno]}</div>`
+      : `<div class="turno4">${ICONA_PERSONA}Tocca a ${esc(cognome(s.diTurno.nome))} · ${FASE_NOME[s.turno]}</div>`;
+  }
+  return `<div class="turno4 attesa">${ICONA_ATTESA}In attesa di assegnazione ${DELLA[s.turno]}</div>`;
 }
 
 // L'avanzamento redazione → correzione → deposito
@@ -105,7 +118,7 @@ function riga(s, utente, { admin = false, puoAssegnare = false } = {}) {
   }
   return `<div class="crit ${colore}"><span class="barretta"></span>
     <div><a class="tit" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">${esc(s.cliente)} · ${esc(s.attivita)}</a>
-      <div class="det">${urgenza(s)}${stato(s)}${assegnazione(s)}${verifica(s)}<span class="testo-det">${dettaglio(s, utente)}</span>${avanzamento(s, utente)}</div></div>
+      <div class="det">${urgenza(s)}${stato(s)}${assegnazione(s)}${verifica(s)}<span class="testo-det">${dettaglio(s, utente)}</span>${avanzamento(s, utente)}</div>${turno(s, utente)}</div>
     ${azioni}</div>`;
 }
 
@@ -122,7 +135,8 @@ const perData = (a, b) => a.data.localeCompare(b.data) || (a.ora ?? "").localeCo
 const LEGENDA_FLUSSO = `<p class="leg-flusso"><span class="flusso"><span class="f"></span></span>fatto <span class="flusso"><span class="c"></span></span>in corso <span class="flusso"><span></span></span>in attesa · i tre trattini sono redazione, correzione e deposito</p>`;
 // I gruppi sono comprimibili (si apre e si chiude cliccando il titolo): aperti all'inizio
 // i primi due che hanno qualcosa. Ogni attività compare UNA volta sola, nel primo
-// gruppo che la riguarda; «già sopra» dice quante dello stesso tipo sono in un gruppo precedente.
+// gruppo che la riguarda. Il numero del gruppo è quello VERO (uguale alla scheda in alto);
+// sotto il titolo, quante sono già incluse in un gruppo precedente. «Vedi tutte» le mostra tutte.
 // gruppi: [{ titolo, colore, elenco (scadenze), r (funzione riga), max, filtro }]
 function priorita(gruppi, vuoto) {
   const viste = new Set();
@@ -133,9 +147,9 @@ function priorita(gruppi, vuoto) {
   }).filter((g) => g.proprie.length);
   if (!pieni.length) return `<div class="vuoto4"><b>✓</b>${vuoto}</div>`;
   return LEGENDA_FLUSSO + pieni.map((g, i) => `<details class="gruppo ${g.colore}"${i < 2 ? " open" : ""}>
-    <summary><span class="nome-gruppo">${g.titolo}</span>${g.sopra ? `<small>+${g.sopra} già sopra</small>` : ""}<span class="conta-gruppo">${g.proprie.length}</span></summary>
+    <summary><span class="nome-gruppo">${g.titolo}${g.sopra ? `<small>${g.sopra} già ${g.sopra === 1 ? "inclusa" : "incluse"} in altre categorie</small>` : ""}</span><span class="conta-gruppo">${g.elenco.length}</span></summary>
     ${g.proprie.slice(0, g.max).map(g.r).join("")}
-    ${g.proprie.length > g.max && g.filtro ? `<button type="button" class="tutte" data-filtro="${g.filtro}">Vedi tutte (${g.elenco.length}) ›</button>` : g.proprie.length > g.max ? `<p class="altre-n">e altre ${g.proprie.length - g.max}</p>` : ""}</details>`).join("");
+    ${(g.proprie.length > g.max || g.sopra) && g.filtro ? `<button type="button" class="tutte" data-filtro="${g.filtro}">Vedi tutte (${g.elenco.length}) ›</button>` : g.proprie.length > g.max ? `<p class="altre-n">e altre ${g.proprie.length - g.max}</p>` : ""}</details>`).join("");
 }
 
 // ── Le schede in alto e i loro elenchi ──
