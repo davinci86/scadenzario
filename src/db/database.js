@@ -79,6 +79,17 @@ function aggiornaTabelle(db) {
       UNION SELECT materia FROM scadenze WHERE materia <> '';`);
   // Dalla Tappa 5: per quanti giorni tenere ogni tipo di backup (lo decide l'Admin)
   db.exec("CREATE TABLE IF NOT EXISTS impostazioni_backup (tipo TEXT PRIMARY KEY, giorni INTEGER NOT NULL)");
+  // Recupero della password: i codici a 6 cifre mandati per email.
+  // Del codice si salva solo l'impronta, come per le password.
+  db.exec(`CREATE TABLE IF NOT EXISTS recupero_password (
+      id          INTEGER PRIMARY KEY,
+      utente_id   INTEGER NOT NULL REFERENCES utenti(id),
+      codice_hash TEXT NOT NULL,
+      creato      INTEGER NOT NULL,
+      scade       INTEGER NOT NULL,
+      tentativi   INTEGER NOT NULL DEFAULT 0,
+      usato       INTEGER NOT NULL DEFAULT 0       -- 1 = usato, annullato o bruciato dai tentativi
+    )`);
   // Posta in uscita (Impostazioni → Posta in uscita). Una sola riga.
   // La password della casella è CIFRATA (vedi src/servizi/posta.js).
   db.exec(`CREATE TABLE IF NOT EXISTS impostazioni_posta (
@@ -125,7 +136,7 @@ function aggiornaTabelle(db) {
 // backup: se è uguale, non è cambiato niente e il backup non serve.
 // Registro, sessioni, email in coda, presenze e impostazioni dei backup
 // non contano: non tornano indietro con un ripristino.
-const NON_NEI_BACKUP = ["registro", "sessioni", "email", "presenze", "modifiche", "impostazioni_backup", "impostazioni_posta"];
+const NON_NEI_BACKUP = ["registro", "sessioni", "email", "presenze", "modifiche", "impostazioni_backup", "impostazioni_posta", "recupero_password"];
 
 function contaModifiche(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS modifiche (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL);

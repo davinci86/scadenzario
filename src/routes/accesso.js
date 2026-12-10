@@ -4,6 +4,8 @@
 //   GET  /login   → mostra la pagina di accesso
 //   POST /login   → controlla nome utente e password
 //   POST /logout  → chiude la sessione
+//   GET/POST /password-dimenticata         → chiede il codice per email
+//   GET/POST /password-dimenticata/codice  → codice + nuova password
 // GET = "dammi una pagina", POST = "ti mando dei dati".
 // ─────────────────────────────────────────────────────────────
 const express = require("express");
@@ -14,14 +16,16 @@ const { creaSessione, chiudiSessione, leggiCookie, impostaCookie, cancellaCookie
 const { registraEntrata, registraUscita } = require("../db/presenze");
 const { paginaBloccata } = require("../views/blocco");
 const { registra } = require("../db/registro");
-const { paginaLogin } = require("../views/login");
+const { paginaLogin, paginaRichiestaCodice, paginaCodice } = require("../views/login");
+const R = require("../servizi/recupero");
 
 function rotteAccesso(db) {
   const router = express.Router();
 
   router.get("/login", (req, res) => {
     if (req.utente) return res.redirect("/");
-    res.send(paginaLogin({ scaduta: req.query.scaduta === "1" }));
+    res.send(paginaLogin({ scaduta: req.query.scaduta === "1",
+      fatto: req.query.nuova === "1" ? "Password cambiata. Accedi con quella nuova." : "" }));
   });
 
   router.post("/login", (req, res) => {
@@ -72,6 +76,31 @@ function rotteAccesso(db) {
     registraEntrata(db, utente.id);
     registra(db, utente.id, "Accesso");
     res.redirect("/");
+  });
+
+  // ── Password dimenticata ──
+  router.get("/password-dimenticata", (req, res) => {
+    if (req.utente) return res.redirect("/profilo/password");
+    res.send(paginaRichiestaCodice({ spenta: !R.postaAttiva(db) }));
+  });
+  router.post("/password-dimenticata", async (req, res) => {
+    const nomeUtente = String(req.body?.nome_utente ?? "").trim().toLowerCase().slice(0, 100);
+    if (!nomeUtente) return res.status(400).send(paginaRichiestaCodice({ errore: "Scrivi il tuo nome utente." }));
+    const esito = await R.richiediCodice(db, nomeUtente);
+    if (esito.spenta) return res.send(paginaRichiestaCodice({ spenta: true }));
+    // Sempre la stessa risposta, che il nome utente esista o no
+    res.send(paginaCodice({ nomeUtente, inviato: true, minuti: R.MINUTI_VALIDITA }));
+  });
+  router.get("/password-dimenticata/codice", (req, res) => {
+    if (req.utente) return res.redirect("/profilo/password");
+    res.send(paginaCodice());
+  });
+  router.post("/password-dimenticata/codice", (req, res) => {
+    const campi = { nomeUtente: String(req.body?.nome_utente ?? "").trim().toLowerCase().slice(0, 100),
+      codice: req.body?.codice, nuova: req.body?.nuova, conferma: req.body?.conferma };
+    const errore = R.usaCodice(db, campi);
+    if (errore) return res.status(400).send(paginaCodice({ nomeUtente: campi.nomeUtente, errore }));
+    res.redirect("/login?nuova=1");
   });
 
   router.post("/logout", (req, res) => {

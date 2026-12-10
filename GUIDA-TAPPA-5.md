@@ -274,3 +274,37 @@ src/routes/impostazioni.js /admin/impostazioni?scheda=posta e le POST
 guida/24-posta.md
 test/posta.test.js
 ```
+
+# Recupero della password con un codice
+
+Nella pagina di accesso c'è **Password dimenticata?**. Come deciso:
+
+1. la persona scrive il nome utente;
+2. riceve per email un **codice di 6 cifre**: niente link, perché l'app è solo nella rete dello
+   studio e il codice si scrive da un PC dello studio;
+3. scrive codice e nuova password.
+
+Le regole di sicurezza:
+
+- il codice vale **15 minuti** e **una volta sola**; un codice nuovo annulla il precedente;
+- **5 codici sbagliati** e quel codice non vale più; al massimo **3 richieste all'ora** per persona;
+- del codice si salva solo l'**impronta**, come per le password; nell'archivio delle email resta
+  solo «Codice per la nuova password», mai il codice;
+- la pagina risponde **sempre la stessa frase**, così non si scopre quali nomi utente esistono
+  (cosa è successo davvero si vede nel Registro, alla voce «Recupero password»);
+- a password cambiata si chiudono **tutte le sessioni** aperte e arriva un'email di avviso;
+- il codice parte **subito**, non aspetta il giro della coda; in modalità Prova va all'indirizzo di prova.
+
+Se la posta in uscita è **spenta**, la pagina dice di chiedere all'Admin una password provvisoria
+(la strada di riserva che c'era già).
+
+## Nel codice
+
+```
+src/servizi/recupero.js    richiediCodice, usaCodice (le regole qui sopra)
+src/servizi/posta.js       inviaSubito (email immediata, testo riservato non salvato)
+src/views/login.js         paginaRichiestaCodice, paginaCodice
+src/routes/accesso.js      /password-dimenticata e /password-dimenticata/codice
+src/db/database.js         tabella recupero_password (esclusa dai backup)
+test/recupero.test.js
+```

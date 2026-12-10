@@ -1,12 +1,14 @@
 // La pagina di accesso.
 const { esc, layout } = require("./html");
 
-function paginaLogin({ errore = "", nomeUtente = "", scaduta = false } = {}) {
+function paginaLogin({ errore = "", nomeUtente = "", scaduta = false, fatto = "" } = {}) {
   const avviso = errore
     ? `<p class="errore" role="alert">${esc(errore)}</p>`
     : scaduta
       ? `<p class="avviso">La sessione è scaduta per inattività. Accedi di nuovo.</p>`
-      : "";
+      : fatto
+        ? `<p class="avviso">${esc(fatto)}</p>`
+        : "";
 
   return layout({
     titolo: "Accesso",
@@ -23,10 +25,62 @@ function paginaLogin({ errore = "", nomeUtente = "", scaduta = false } = {}) {
       <input id="password" name="password" type="password" autocomplete="current-password" required>
       <button class="btn pri" type="submit">Accedi</button>
     </form>
+    <p><a href="/password-dimenticata">Password dimenticata?</a></p>
     <p class="nota">Raggiungibile solo dalla rete interna dello studio.</p>
   </div>
 </div>`,
   });
 }
 
-module.exports = { paginaLogin };
+// ── Password dimenticata ──
+// Le due pagine sono fuori dall'app (nessuno ha ancora fatto l'accesso),
+// con la stessa cornice del login.
+const cornice = (titolo, contenuto) => layout({ titolo, contenuto: `
+<div class="login">
+  <div class="scheda">
+    <div class="marchio">Scadenzario</div>
+    ${contenuto}
+    <p class="nota"><a href="/login">Torna all'accesso</a></p>
+  </div>
+</div>` });
+
+function paginaRichiestaCodice({ errore = "", spenta = false } = {}) {
+  if (spenta) {
+    return cornice("Password dimenticata", `
+    <h1>Password dimenticata</h1>
+    <p>In questo momento lo Scadenzario non manda email.</p>
+    <p>Chiedi all'Admin dello studio una <b>password provvisoria</b>: al primo accesso ne sceglierai una tua.</p>`);
+  }
+  return cornice("Password dimenticata", `
+    <h1>Password dimenticata</h1>
+    <p class="nota">Scrivi il tuo nome utente: ti mandiamo un codice di 6 cifre all'email che hai dato allo studio.</p>
+    ${errore ? `<p class="errore" role="alert">${esc(errore)}</p>` : ""}
+    <form method="post" action="/password-dimenticata" class="modulo">
+      <label for="nome_utente">Nome utente</label>
+      <input id="nome_utente" name="nome_utente" autocomplete="username" required autofocus>
+      <button class="btn pri" type="submit">Mandami il codice</button>
+    </form>
+    <p class="nota"><a href="/password-dimenticata/codice">Ho già un codice</a></p>`);
+}
+
+function paginaCodice({ nomeUtente = "", errore = "", inviato = false, minuti = 15 } = {}) {
+  return cornice("Nuova password", `
+    <h1>Nuova password</h1>
+    ${inviato ? `<p class="avviso">Se il nome utente è giusto e ha un'email, il codice sta arrivando.
+      Vale ${minuti} minuti. Controlla anche lo spam.</p>` : ""}
+    ${errore ? `<p class="errore" role="alert">${esc(errore)}</p>` : ""}
+    <form method="post" action="/password-dimenticata/codice" class="modulo" autocomplete="off">
+      <label for="nome_utente">Nome utente</label>
+      <input id="nome_utente" name="nome_utente" autocomplete="username" value="${esc(nomeUtente)}" required${nomeUtente ? "" : " autofocus"}>
+      <label for="codice">Codice ricevuto per email</label>
+      <input id="codice" name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" required${nomeUtente ? " autofocus" : ""}>
+      <label for="nuova">Nuova password</label>
+      <input id="nuova" name="nuova" type="password" autocomplete="new-password" required>
+      <label for="conferma">Ripeti la nuova password</label>
+      <input id="conferma" name="conferma" type="password" autocomplete="new-password" required>
+      <button class="btn pri" type="submit">Salva la nuova password</button>
+    </form>
+    <p class="nota">Il codice non è arrivato? <a href="/password-dimenticata">Chiedine uno nuovo</a> oppure chiedi all'Admin una password provvisoria.</p>`);
+}
+
+module.exports = { paginaLogin, paginaRichiestaCodice, paginaCodice };

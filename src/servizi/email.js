@@ -7,13 +7,13 @@
 // ─────────────────────────────────────────────────────────────
 const config = require("../config");
 
-function accodaEmail(db, utenteId, frase) {
+function accodaEmail(db, utenteId, frase, oggetto = "Scadenzario: hai un promemoria") {
   const utente = db.prepare("SELECT email FROM utenti WHERE id = ? AND attivo = 1").get(utenteId);
   if (!utente?.email) return; // chi non ha un indirizzo riceve solo la notifica nell'app
   db.prepare("INSERT INTO email (utente_id, destinatario, oggetto, testo, creata) VALUES (?, ?, ?, ?, ?)").run(
     utenteId,
     utente.email,
-    "Scadenzario: hai un promemoria",
+    oggetto,
     `${frase}\n\nApri lo Scadenzario dalla rete dello studio per i dettagli.\n\n— Messaggio automatico, non rispondere.`,
     Date.now()
   );

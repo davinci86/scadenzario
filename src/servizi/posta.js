@@ -128,7 +128,12 @@ function salvaPosta(db, corpo, autore) {
 }
 
 // ── Spedire ──
+// Nei test si può sostituire il trasporto vero con uno finto.
+let trasportoFinto = null;
+const usaTrasportoFinto = (t) => { trasportoFinto = t; };
+
 function creaTrasporto(cfg) {
+  if (trasportoFinto) return trasportoFinto;
   const nodemailer = require("nodemailer");
   return nodemailer.createTransport({
     host: cfg.host,
@@ -179,6 +184,33 @@ async function inviaEmailDiProva(db, indirizzo, autore, trasporto = null) {
   }
 }
 
+// Spedisce SUBITO un'email (senza passare dalla coda), rispettando la modalità.
+// Serve per i messaggi urgenti e riservati, come il codice di recupero:
+// nel database resta solo una traccia, con il testo indicato in "traccia".
+async function inviaSubito(db, { utenteId, a, oggetto, testo, traccia }) {
+  const cfg = configEffettiva(db);
+  if (cfg.modalita === "spenta" || (!cfg.host && !trasportoFinto)) return { ok: false, spenta: true };
+  const prova = cfg.modalita === "prova";
+  const riga = db.prepare("INSERT INTO email (utente_id, destinatario, oggetto, testo, creata) VALUES (?, ?, ?, ?, ?)")
+    .run(utenteId, a, oggetto, traccia ?? testo, Date.now());
+  try {
+    await creaTrasporto(cfg).sendMail({
+      from: cfg.mittente || config.email.mittente,
+      to: prova ? cfg.indirizzoProva : a,
+      subject: prova ? `[PROVA per ${a}] ${oggetto}` : oggetto,
+      text: testo,
+    });
+    db.prepare("UPDATE email SET inviata = ? WHERE id = ?").run(Date.now(), riga.lastInsertRowid);
+    annotaEsito(db, true);
+    return { ok: true };
+  } catch (e) {
+    const errore = spiegaErrore(e);
+    db.prepare("UPDATE email SET errore = ? WHERE id = ?").run(errore.slice(0, 300), riga.lastInsertRowid);
+    annotaEsito(db, false, errore);
+    return { ok: false, errore };
+  }
+}
+
 // Le email in coda, inviate, con errore
 function statoCoda(db) {
   const n = (dove) => db.prepare(`SELECT COUNT(*) AS n FROM email WHERE ${dove}`).get().n;
@@ -194,5 +226,5 @@ function svuotaCoda(db, autore) {
 
 module.exports = {
   MODALITA, SICUREZZA, leggiPosta, salvaPosta, configEffettiva, creaTrasporto, annotaEsito, spiegaErrore,
-  inviaEmailDiProva, statoCoda, svuotaCoda, cifra, decifra,
+  inviaEmailDiProva, inviaSubito, usaTrasportoFinto, statoCoda, svuotaCoda, cifra, decifra,
 };

@@ -1,7 +1,7 @@
 titolo: Posta in uscita (email)
 ruoli: admin
 ---
-**Impostazioni → Posta in uscita.** Qui si collega lo Scadenzario a una casella email, così può mandare i promemoria e (presto) i codici per recuperare la password. L'app si collega **solo in uscita**: da Internet nessuno può entrare.
+**Impostazioni → Posta in uscita.** Qui si collega lo Scadenzario a una casella email, così può mandare i promemoria e i codici per recuperare la password (finché è spenta, chi dimentica la password deve chiedere a te una password provvisoria). L'app si collega **solo in uscita**: da Internet nessuno può entrare.
 
 # Le tre modalità
 - **Spenta**: non parte niente. Le email restano in coda.
