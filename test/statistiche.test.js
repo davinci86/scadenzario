@@ -28,7 +28,7 @@ test("i passaggi vanno a chi cambia lo stato; la pratica chiusa conta una volta,
   assert.equal(st.chiuse, 1);
   assert.equal(st.puntualita, 100);
   assert.equal(st.margine, 10);
-  assert.equal(st.mesi.at(-1).entro, 1);
+  assert.equal(st.chiuseMesi.at(-1).entro, 1);
   const di = (n) => st.persone.find((p) => p.persona.id === id(db, n));
   assert.equal(di("g.esposito").per.redattore.completati, 1);
   assert.equal(di("l.romano").per.correttore.completati, 1);
@@ -46,14 +46,37 @@ test("chiusa dopo il termine; tornare indietro di stato non è un passaggio; ria
   let st = statisticheStudio(db, 3);
   assert.equal(st.chiuse, 1);
   assert.equal(st.puntualita, 0);
-  assert.equal(st.mesi.at(-1).dopo, 1);
+  assert.equal(st.chiuseMesi.at(-1).dopo, 1);
   assert.equal(statistichePersona(db, 3, id(db, "d.carlomusto")).completati, 2);
   await invia(indirizzo, `/scadenze/${s}/stato`, admin, [["stato", "Da depositare"]]); // riaperta
   st = statisticheStudio(db, 3);
   assert.equal(st.chiuse, 0);
+  assert.equal(st.riaperte, 1);
+  // Il termine era 3 giorni fa e la pratica è di nuovo aperta: è nell'arretrato di oggi
+  assert.equal(st.andamento.at(-1).arretrato, 1);
 });
 
-test("i periodi: gli ultimi n mesi, quello in corso compreso", () => {
+test("le udienze restano fuori da passaggi, tempi e puntualità: si contano a parte", async (t) => {
+  const { db, indirizzo } = await avviaApp(t);
+  const u = creaScadenza(db, { tipo: "udienza", cliente: "Udienza statistiche", attivita: "Udienza", data: oggi(), ora: "10:00", stato: "Pronta" },
+    { udienza: id(db, "g.esposito") }, id(db, "d.carlomusto"));
+  db.prepare("UPDATE scadenze SET creata = ? WHERE id = ?").run(Date.now() - 60 * 86400000, u); // inserita due mesi fa
+  const esposito = (await accedi(indirizzo, "g.esposito")).cookie;
+  await invia(indirizzo, `/scadenze/${u}/stato`, esposito, [["stato", "Tenuta"]]);
+  const p = statistichePersona(db, 3, id(db, "g.esposito"));
+  assert.equal(p.completati, 0);
+  assert.equal(p.tempo, null);
+  assert.equal(p.udienze.tenute, 1);
+  assert.equal(statisticheStudio(db, 3).udienze.tenute, 1);
+});
+
+test("il periodo si conta in giorni, il confronto con gli stessi giorni prima", () => {
+  const { intervallo } = require("../src/db/statistiche");
+  assert.deepEqual(intervallo(3, false, "2026-12-10"), { da: "2026-09-12", a: "2026-12-10" });
+  assert.deepEqual(intervallo(3, true, "2026-12-10"), { da: "2026-06-14", a: "2026-09-11" });
+});
+
+test("i mesi del grafico: gli ultimi n mesi, quello in corso compreso", () => {
   const m = mesiDelPeriodo(3, 0, "2026-01-15");
   assert.deepEqual(m.map((x) => x.chiave), ["2025-11", "2025-12", "2026-01"]);
   assert.deepEqual(mesiDelPeriodo(3, 3, "2026-01-15").map((x) => x.chiave), ["2025-08", "2025-09", "2025-10"]);

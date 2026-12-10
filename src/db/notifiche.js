@@ -56,4 +56,18 @@ function segnaAvvisate(db, ids, utenteId) {
   for (const id of ids) aggiorna.run(Number(id), utenteId);
 }
 
-module.exports = { notifica, notificheDi, quanteDaLeggere, segnaLetta, segnaLetteConChiave, segnaTutteLette, segnaAvvisate };
+// Quando la situazione di una pratica si risolve, i suoi PROMEMORIA AUTOMATICI che non
+// valgono più si segnano come letti da soli (per tutti). I messaggi dei colleghi no.
+//   • pratica chiusa (o udienza tenuta/rinviata): tutti i suoi promemoria;
+//   • ha di nuovo chi deve fare il prossimo passo: i promemoria «Da assegnare …»;
+//   • il termine non è più superato (data corretta): i promemoria «Scaduta …».
+// "s" è la scadenza com'è ADESSO (con turno e diTurno, vedi db/scadenze.js).
+function togliPromemoriaSuperati(db, s, { chiusa, oggiT }) {
+  const segna = (condizione, ...valori) => db.prepare(
+    `UPDATE notifiche SET letta = ? WHERE scadenza_id = ? AND tipo = 'promemoria' AND letta IS NULL ${condizione}`).run(Date.now(), s.id, ...valori);
+  if (chiusa) return segna("");
+  if (!s.turno || s.diTurno?.attivo) segna("AND testo LIKE ?", "Da assegnare%");
+  if (s.data >= oggiT) segna("AND (testo LIKE ? OR testo LIKE ?)", "Scaduta%", "Da assegnare · Scaduta%");
+}
+
+module.exports = { togliPromemoriaSuperati, notifica, notificheDi, quanteDaLeggere, segnaLetta, segnaLetteConChiave, segnaTutteLette, segnaAvvisate };

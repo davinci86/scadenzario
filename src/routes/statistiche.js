@@ -24,8 +24,13 @@ function rotteStatistiche(db) {
     let persona = null;
     if (!tutto) persona = { id: u.id, nome: u.nome };
     else if (req.query.persona) persona = persone.find((p) => p.id === Number(req.query.persona)) ?? null;
-    const dati = persona ? { persona: statistichePersona(db, mesi, persona.id) } : { studio: statisticheStudio(db, mesi) };
-    res.send(paginaStatistiche(u, { ...dati, mesi, tutto, persone, scelta: persona }));
+    // I filtri della tabella per persona (solo vista dello studio): fase e materia
+    const filtri = {
+      compito: ["redattore", "correttore", "deposito"].includes(req.query.fase) ? req.query.fase : null,
+      materia: typeof req.query.materia === "string" && req.query.materia ? req.query.materia.slice(0, 80) : null,
+    };
+    const dati = persona ? { persona: statistichePersona(db, mesi, persona.id) } : { studio: statisticheStudio(db, mesi, filtri) };
+    res.send(paginaStatistiche(u, { ...dati, mesi, tutto, persone, scelta: persona, filtri }));
   });
   return router;
 }

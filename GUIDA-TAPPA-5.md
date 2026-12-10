@@ -543,3 +543,23 @@ arriverebbero alle persone dello studio.
 src/strumenti/dati-campione.js
 test/dati-campione.test.js
 ```
+
+## Quarta revisione: statistiche corrette e dashboard admin compatta
+
+**Statistiche** (`src/db/statistiche.js` riscritto):
+- periodo in giorni (90/180/365, `intervallo()`), confronto con gli stessi giorni prima; mese in corso segnato con `*`;
+- passaggi, tempi e puntualità solo sulle attività operative (`OPERATIVI`): le udienze sono a parte
+  (tenute, rinviate, in settimana, esito da registrare), anche nella vista persona;
+- nuovi: nuove/chiuse per mese, arretrato a fine mese, colli di bottiglia (attività per fase e
+  giorni nella fase, da `inizioTurno`), margine mediano, riaperte, tempo senza assegnazione
+  (righe di storico «Compito: nessuno → …»);
+- tabella per persona in ordine di nome, filtri `?fase=` e `?materia=`, prime 10 righe;
+- «Aperte» per materia comprende le udienze (totale = dashboard); percentuali senza soglia rossa;
+- colori delle serie `--serie-1` / `--serie-2` (validati anche per il daltonismo e per il tema scuro).
+
+**Dashboard**:
+- gruppi delle priorità comprimibili (`<details>`), poche righe per gruppo, ogni pratica una volta sola
+  anche nella dashboard dello studio («+n già sopra»);
+- carico di lavoro: prime 5 persone, ordinabili (scadute / carico totale / di turno), «Mostra tutte»;
+- promemoria automatici superati segnati come letti da soli (`togliPromemoriaSuperati` in
+  `db/notifiche.js`, chiamata dopo ogni azione riuscita sulla scadenza).

@@ -1,7 +1,7 @@
 titolo: Le statistiche
 ruoli: tutti
 ---
-Dal menu **Statistiche** vedi come procede il lavoro nel tempo. In alto scegli il periodo: **3, 6 o 12 mesi**. Ogni numero è confrontato con il periodo precedente della stessa durata.
+Dal menu **Statistiche** vedi come procede il lavoro nel tempo. In alto scegli il periodo: **3, 6 o 12 mesi**, cioè gli ultimi 90, 180 o 365 giorni fino a oggi. Ogni numero è confrontato con gli **stessi giorni subito prima**: così il mese in corso non viene paragonato a mesi interi. Nei grafici il mese in corso ha l'asterisco (es. «dic*»).
 
 # Chi vede cosa
 - **Admin e titolari** vedono le statistiche di **tutto lo studio** e, scegliendo un nome dal menu in alto (o cliccandolo nella tabella), quelle di **qualsiasi persona**.
@@ -10,15 +10,28 @@ Dal menu **Statistiche** vedi come procede il lavoro nel tempo. In alto scegli i
 # Da dove vengono i numeri
 Nessuno deve inserire niente in più: tutto si calcola dai **cambi di stato** che lo studio fa già ogni giorno. Per questo i numeri partono dal giorno in cui lo studio usa lo Scadenzario, e sono tanto più precisi quanto più gli stati sono aggiornati.
 
+# Attività e udienze sono separate
+Tempi, passaggi e puntualità riguardano solo le **attività** (scadenze e adempimenti). Le **udienze** hanno un riquadro a parte: il tempo tra l'inserimento di un'udienza e il giorno in cui si tiene non è lavoro, e falserebbe i numeri.
+
 # Le parole delle statistiche
 - **Pratica chiusa**: una scadenza portata a «Depositato» o un adempimento portato a «Completato». Conta **una volta sola**, anche se ci hanno lavorato più persone.
 - **Entro il termine**: chiusa il giorno del termine o prima.
-- **Margine medio**: quanti giorni prima del termine si chiudono, in media, le pratiche chiuse in tempo.
+- **Margine**: quanti giorni prima del termine si chiudono le pratiche chiuse in tempo. La **mediana** è il valore «di mezzo»: risente meno dei casi eccezionali.
 - **Passaggio**: una persona completa il suo turno e manda avanti la pratica. Esempio: la redattrice porta lo stato da «In elaborazione» a «Da correggere» e completa la redazione. Il passaggio va a **chi cambia lo stato**. Tornare indietro di stato non conta.
 - **Tempo del passaggio**: da quando il turno è iniziato a quando è stato completato.
-- **Udienze**: «tenute» quando lo stato diventa «Tenuta», «rinviate» quando si usa il rinvio. «Esito da registrare» sono le udienze passate ancora aperte.
+- **Riaperte**: pratiche chiuse e poi riportate a uno stato aperto.
+- **Tempo senza assegnazione**: da quando una pratica è inserita a quando riceve un incarico che mancava. Distingue un ritardo organizzativo da un ritardo della persona incaricata.
+- **Udienze**: «tenute» quando lo stato diventa «Tenuta», «rinviate» quando si usa il rinvio; «esito da registrare» sono le udienze passate ancora aperte.
+
+# I grafici dello studio
+- **Nuove e chiuse per mese**: se le chiuse superano le nuove, il carico dello studio scende.
+- **Arretrato**: quante attività, a fine mese, avevano il termine superato e non erano chiuse. Se la linea scende, lo studio sta recuperando.
+- **Pratiche chiuse per mese**: entro il termine (blu) o dopo (rosso).
+- **Dove si ferma il lavoro**: quante attività sono ferme adesso in redazione, correzione e deposito, e da quanti giorni. Una fase più lunga non vuol dire inefficiente: redigere richiede più tempo che depositare.
+
+Passando il mouse su una barra o su un punto compare il dettaglio di quel mese.
 
 # Per persona e per materia
-Nella vista dello studio la tabella **per persona** conta i **passaggi** di ciascuno: una pratica passa da più persone, quindi il totale non coincide con le pratiche chiuse. La tabella **per materia** usa la categoria della scadenza.
+La tabella **per persona** è in ordine di nome: **non è una classifica**. Conta i **passaggi** di ciascuno (una pratica passa da più persone, quindi il totale non coincide con le pratiche chiuse). Si può filtrare per **fase** e per **materia**: completare dieci depositi non equivale a redigere dieci ricorsi. Si vedono le prime 10 persone; «Mostra tutte» apre l'elenco completo.
 
-Passando il mouse su una barra del grafico compare il dettaglio di quel mese.
+La tabella **per materia** usa la categoria della scadenza; «Aperte» comprende le udienze, come nella dashboard.

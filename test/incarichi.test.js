@@ -183,3 +183,19 @@ test("dashboard personale: ogni attività compare una volta sola tra le priorit�
   const priorita = pagina.split('data-elenco="prio"')[1].split('data-elenco="tocca"')[0];
   assert.equal(priorita.match(/class="tit"[^>]*>Una volta sola/g).length, 1);
 });
+
+test("i promemoria automatici superati si segnano da soli come letti, i messaggi dei colleghi no", async (t) => {
+  const { db, indirizzo, admin } = await prepara(t);
+  await invia(indirizzo, "/scadenze", admin, [...nuovoRicorso(db), ["incarichi_toccati", "1"],
+    ["incarico_redattore", ""], ["incarico_correttore", ""], ["incarico_deposito", ""]]);
+  const s = ultima(db);
+  const { notifica } = require("../src/db/notifiche");
+  notifica(db, { utenti: [id(db, "d.carlomusto")], scadenzaId: s.id, tipo: "promemoria", testo: "Da assegnare · Promemoria di prova", chiave: "prova@1" });
+  notifica(db, { utenti: [id(db, "d.carlomusto")], scadenzaId: s.id, testo: "Un messaggio di un collega" });
+  const daLeggere = () => db.prepare("SELECT testo FROM notifiche WHERE scadenza_id = ? AND utente_id = ? AND letta IS NULL").all(s.id, id(db, "d.carlomusto")).map((r) => r.testo);
+  assert.ok(daLeggere().includes("Da assegnare · Promemoria di prova"));
+  // Si assegna il redattore: la pratica ha di nuovo chi deve fare il prossimo passo
+  await invia(indirizzo, `/scadenze/${s.id}/incarico`, admin, [["compito", "redattore"], ["utente", id(db, "g.esposito")]]);
+  assert.ok(!daLeggere().includes("Da assegnare · Promemoria di prova"));
+  assert.ok(daLeggere().includes("Un messaggio di un collega"));
+});

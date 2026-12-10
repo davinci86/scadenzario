@@ -15,7 +15,7 @@ Sono **cliccabili**: un clic mostra sotto l'elenco completo di quel numero, un s
 # Le udienze passate
 Un'udienza passata non è una scadenza mancata: probabilmente si è tenuta e nessuno ha aggiornato lo Scadenzario. Per questo non diventa rossa ma compare tra quelle con l'**esito da registrare**. Premi **Tenuta** se si è svolta, oppure **Rinviata**: si apre la scheda, dove indichi la nuova data.
 
-Tra le scadute vengono prima i termini processuali, poi le udienze, poi gli adempimenti (es. un sollecito). Ogni gruppo mostra le prime righe: «Vedi tutte» apre l'elenco completo.
+Tra le scadute vengono prima i termini processuali, poi gli adempimenti (es. un sollecito). Ogni attività compare **una volta sola**, nel primo gruppo che la riguarda: «+1 già sopra» vuol dire che una pratica di quel tipo è già in un gruppo precedente. Ogni gruppo mostra poche righe; «Vedi tutte» apre l'elenco completo. I gruppi si **aprono e chiudono** cliccando il titolo: all'inizio sono aperti i primi due.
 
 Ogni riga mostra separati **urgenza** (es. «Scaduta da 2 giorni»), **stato** e, se manca, l'**assegnazione**. La barretta indica a che punto è il lavoro: redazione, correzione, deposito. Il pulsante pieno (bordeaux) indica un'azione da fare: «Assegna» (solo per chi può cambiare gli incarichi), «Verifica», «Tenuta». «Apri» è il pulsante leggero.
 
@@ -24,8 +24,8 @@ Ogni riga mostra separati **urgenza** (es. «Scaduta da 2 giorni»), **stato** e
 - **Azioni rapide**: nuova scadenza, segnala, cerca fascicolo, apri scadenzario, statistiche. La ricerca è sempre nella barra in alto, in ogni pagina.
 
 # Più in basso
-- **Carico di lavoro** (studio): una barra per persona: blu per le attività aperte, rossa per le scadute. Un clic sul nome apre lo scadenzario filtrato su quella persona. Chi non ha incarichi nello Scadenzario è elencato a parte: non è detto che sia libero, può essere impegnato in altro.
-- **Comunicazioni**: fascicoli da confermare, segnalazioni e avvisi, raggruppati per pratica. I messaggi dei colleghi hanno una barretta bordeaux a sinistra; i promemoria automatici sono più discreti. **«Segna come letto» toglie il messaggio, ma non risolve la pratica**: una scadenza critica resta tra le priorità finché non è sistemata davvero.
+- **Carico di lavoro** (studio): una barra per persona: blu per le attività aperte, rossa per le scadute. Si vedono le prime 5 persone: con i pulsanti si ordina per **Scadute**, **Carico totale** o **Di turno**, e «Mostra tutte» apre l'elenco completo. Un clic sul nome apre lo scadenzario filtrato su quella persona. Chi non ha incarichi nello Scadenzario è elencato a parte: non è detto che sia libero, può essere impegnato in altro.
+- **Comunicazioni**: fascicoli da confermare, segnalazioni e avvisi, raggruppati per pratica. I messaggi dei colleghi hanno una barretta bordeaux a sinistra; i promemoria automatici sono più discreti. Quando la situazione si risolve (la pratica viene assegnata, chiusa, o il termine corretto), i promemoria automatici che non valgono più spariscono da soli; i messaggi dei colleghi restano finché non li segni come letti. **«Segna come letto» toglie il messaggio, ma non risolve la pratica**: una scadenza critica resta tra le priorità finché non è sistemata davvero.
 - **Le mie attività** / **Altre mie scadenze**: le scadenze in cui hai un incarico ma non è il tuo turno.
 
 # Aprire una scadenza

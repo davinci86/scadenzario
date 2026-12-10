@@ -12,7 +12,7 @@ const config = require("../config");
 const { richiediAccesso } = require("../auth/permessi");
 const { puoModificare, puoLavorare, eAdmin } = require("../auth/regole");
 const { registra } = require("../db/registro");
-const { notifica } = require("../db/notifiche");
+const { notifica, togliPromemoriaSuperati } = require("../db/notifiche");
 const S = require("../db/scadenze");
 const { attiAttivi, trovaAtto, aRegola, chiusure } = require("../db/atti");
 const { calcolaTermine, regolaAParole, spiegaCalcolo } = require("../dominio/termini");
@@ -226,6 +226,11 @@ function rotteScadenze(db) {
       if (!permesso(s, req.utente)) return vietato(req, res);
       const esito = esegui(s, req.body ?? {}, req.utente);
       const errore = typeof esito === "string" ? esito : "";
+      // Dopo ogni azione riuscita: i promemoria automatici che non valgono più spariscono da soli
+      if (!errore) {
+        const dopo = S.trovaScadenza(db, s.id);
+        if (dopo) togliPromemoriaSuperati(db, dopo, { chiusa: eChiuso(dopo.stato), oggiT: D.oggi() });
+      }
       const vai = esito?.vai ?? s.id;
       if (parziale(req)) return res.status(errore ? 400 : 200).json({ id: vai, errore });
       res.redirect(`/scadenze/${vai}` + (errore ? `?errore=${encodeURIComponent(errore)}` : ""));

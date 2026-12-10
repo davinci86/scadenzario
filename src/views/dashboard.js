@@ -120,12 +120,22 @@ const perData = (a, b) => a.data.localeCompare(b.data) || (a.ora ?? "").localeCo
 // «Vedi tutte» apre l'elenco completo (lo stesso della scheda in alto).
 // gruppi: [{ chiave, titolo, colore, righe (html), max, filtro }]
 const LEGENDA_FLUSSO = `<p class="leg-flusso"><span class="flusso"><span class="f"></span></span>fatto <span class="flusso"><span class="c"></span></span>in corso <span class="flusso"><span></span></span>in attesa · i tre trattini sono redazione, correzione e deposito</p>`;
+// I gruppi sono comprimibili (si apre e si chiude cliccando il titolo): aperti all'inizio
+// i primi due che hanno qualcosa. Ogni attività compare UNA volta sola, nel primo
+// gruppo che la riguarda; «già sopra» dice quante dello stesso tipo sono in un gruppo precedente.
+// gruppi: [{ titolo, colore, elenco (scadenze), r (funzione riga), max, filtro }]
 function priorita(gruppi, vuoto) {
-  const pieni = gruppi.filter((g) => g.righe.length);
+  const viste = new Set();
+  const pieni = gruppi.map((g) => {
+    const proprie = g.elenco.filter((s) => !viste.has(s.id));
+    proprie.forEach((s) => viste.add(s.id));
+    return { ...g, proprie, sopra: g.elenco.length - proprie.length };
+  }).filter((g) => g.proprie.length);
   if (!pieni.length) return `<div class="vuoto4"><b>✓</b>${vuoto}</div>`;
-  return LEGENDA_FLUSSO + pieni.map((g) => `<div class="gruppo ${g.colore}"><h3>${g.titolo} <span>· ${g.righe.length}</span></h3>
-    ${g.righe.slice(0, g.max).join("")}
-    ${g.righe.length > g.max && g.filtro ? `<button type="button" class="tutte" data-filtro="${g.filtro}">Vedi tutte (${g.righe.length}) ›</button>` : ""}</div>`).join("");
+  return LEGENDA_FLUSSO + pieni.map((g, i) => `<details class="gruppo ${g.colore}"${i < 2 ? " open" : ""}>
+    <summary><span class="nome-gruppo">${g.titolo}</span>${g.sopra ? `<small>+${g.sopra} già sopra</small>` : ""}<span class="conta-gruppo">${g.proprie.length}</span></summary>
+    ${g.proprie.slice(0, g.max).map(g.r).join("")}
+    ${g.proprie.length > g.max && g.filtro ? `<button type="button" class="tutte" data-filtro="${g.filtro}">Vedi tutte (${g.elenco.length}) ›</button>` : g.proprie.length > g.max ? `<p class="altre-n">e altre ${g.proprie.length - g.max}</p>` : ""}</details>`).join("");
 }
 
 // ── Le schede in alto e i loro elenchi ──
@@ -283,14 +293,19 @@ function caricoDiLavoro(carico) {
   const con = carico.filter((c) => c.attivita > 0), senza = carico.filter((c) => c.attivita === 0);
   const conScadute = con.filter((c) => c.scadute).length;
   const max = Math.max(1, ...con.map((c) => c.attivita));
-  const riga = (c) => `<a class="persona4" href="/scadenzario?persona=${c.persona.id}"><span class="av4">${esc(iniziali(c.persona.nome))}</span>
+  // Si vedono le prime 5; l'ordine si cambia con i pulsanti (public/js/dashboard.js), senza ricaricare
+  const riga = (c, i) => `<a class="persona4" href="/scadenzario?persona=${c.persona.id}" data-scadute="${c.scadute}" data-attivita="${c.attivita}" data-turno="${c.turno}" data-nome="${esc(c.persona.nome)}"${i >= 5 ? " hidden" : ""}><span class="av4">${esc(iniziali(c.persona.nome))}</span>
     <span class="chi"><b>${esc(c.persona.nome)}</b><small>${c.attivita} attività · ${c.turno} di turno</small></span>
     <svg class="barra4" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="${c.attivita} attività, di cui ${c.scadute} scadute">
       <rect class="fondo" width="100" height="8" rx="2"/><rect class="tot" width="${((c.attivita / max) * 100).toFixed(1)}" height="8" rx="2"/>${c.scadute ? `<rect class="sc" width="${((c.scadute / max) * 100).toFixed(1)}" height="8" rx="2"/>` : ""}</svg>
-    <span class="num4${c.scadute ? " rosso" : ""}">${c.scadute ? `${c.scadute} ${c.scadute === 1 ? "scaduta" : "scadute"}` : "in regola"}</span></a>`;
-  return `<section class="box" data-tour="carico"><h2>Carico di lavoro <small>${carico.length} persone</small></h2>
+    <span class="num4${c.scadute ? " rosso" : ""}">${c.scadute ? `${c.scadute} ${c.scadute === 1 ? "scaduta" : "scadute"}` : "nessuna scaduta"}</span></a>`;
+  return `<section class="box" data-tour="carico" data-carico><h2>Carico di lavoro <small>${carico.length} persone</small></h2>
     <div class="sintesi4"><span><small>Con incarichi</small><b>${con.length}</b></span><span><small>Senza incarichi</small><b>${senza.length}</b></span><span><small>Con scadenze superate</small><b class="${conScadute ? "rosso" : ""}">${conScadute}</b></span></div>
+    ${con.length > 1 ? `<div class="ordina4" role="group" aria-label="Ordina per"><span>Ordina per</span>
+      <button type="button" data-ordina="scadute" aria-pressed="true">Scadute</button><button type="button" data-ordina="attivita" aria-pressed="false">Carico totale</button><button type="button" data-ordina="turno" aria-pressed="false">Di turno</button></div>` : ""}
     <div class="persone4">${con.map(riga).join("") || `<p class="nota">Nessuna attività aperta.</p>`}</div>
+    <div class="leg-carico"><span><i class="tot"></i>attività aperte</span><span><i class="sc"></i>di cui scadute</span></div>
+    ${con.length > 5 ? `<button type="button" class="tutte" data-mostra-tutti>Mostra tutte le ${con.length} persone con incarichi ›</button>` : ""}
     ${senza.length ? `<details class="senza"><summary>Senza incarichi nello Scadenzario: ${senza.length}</summary>
       <p class="nota">${senza.map((c) => esc(c.persona.nome)).join(" · ")}</p></details>` : ""}
   </section>`;
@@ -310,11 +325,11 @@ function paginaDashboard(utente, d) {
     const imminenti = st.aperte.filter((s) => g(s) >= 0 && g(s) <= 1).sort(perData);
     const scadute = [...st.scadute].sort(perPeso);
     const gruppi = priorita([
-      { titolo: "Imminenti", colore: "blu", righe: imminenti.map(r), max: 4 },
-      { titolo: "Scadute", colore: "rosso", righe: scadute.map(r), max: 3, filtro: "scadute" },
-      { titolo: "Udienze: esito da registrare", colore: "ambra", righe: st.esito.map(r), max: 3, filtro: "esito" },
-      { titolo: "Termini da verificare", colore: "ambra", righe: st.daVerificare.map(r), max: 2, filtro: "verificare" },
-      { titolo: "Da assegnare", colore: "ambra", righe: st.daAssegnare.map(r), max: 2, filtro: "assegnare" },
+      { titolo: "Impegni imminenti", colore: "blu", elenco: imminenti, r, max: 3 },
+      { titolo: "Scadute", colore: "rosso", elenco: scadute, r, max: 3, filtro: "scadute" },
+      { titolo: "Udienze: esito da registrare", colore: "ambra", elenco: st.esito, r, max: 2, filtro: "esito" },
+      { titolo: "Termini da verificare", colore: "ambra", elenco: st.daVerificare, r, max: 2, filtro: "verificare" },
+      { titolo: "Da assegnare", colore: "bord", elenco: st.daAssegnare, r, max: 2, filtro: "assegnare" },
     ], "Nessuna criticità nello studio.");
     const liste = {
       crit: { titolo: "Priorità dello studio", sotto: "imminenti, scadute, da verificare, da assegnare", html: gruppi },
@@ -355,10 +370,10 @@ ${d.mie.length ? `<details class="altre" data-tour="mie"><summary>Le mie attivit
     const mostrate = new Set([...scadute, ...esito, ...imminenti, ...prossime]);
     const altre = d.mie.filter((s) => !mostrate.has(s));
     const gruppi = priorita([
-      { titolo: "Scadute", colore: "rosso", righe: scadute.map(r), max: 3, filtro: "scadute" },
-      { titolo: "Udienze: esito da registrare", colore: "ambra", righe: esito.map(r), max: 3 },
-      { titolo: "Impegni imminenti", colore: "blu", righe: imminenti.map(r), max: 4 },
-      { titolo: "Prossime attività", colore: "bord", righe: prossime.map(r), max: 4 },
+      { titolo: "Scadute", colore: "rosso", elenco: scadute, r, max: 3, filtro: "scadute" },
+      { titolo: "Udienze: esito da registrare", colore: "ambra", elenco: esito, r, max: 3 },
+      { titolo: "Impegni imminenti", colore: "blu", elenco: imminenti, r, max: 4 },
+      { titolo: "Prossime attività", colore: "bord", elenco: prossime, r, max: 4 },
     ], "Sei in pari: nessuna scadenza richiede il tuo intervento.");
     const liste = {
       prio: { titolo: "Le mie priorità", sotto: `${mostrate.size} ${mostrate.size === 1 ? "attività" : "attività"}`, html: gruppi },

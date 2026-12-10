@@ -31,5 +31,12 @@
     if (barra) { const r = barra.getBoundingClientRect(); mostra(barra, r.left + r.width / 2, r.top + 20); }
   });
   document.addEventListener("focusout", (e) => { const barra = e.target.closest(".st-barra"); if (barra) nascondi(barra); });
+  // La tabella per persona: le prime 10, poi tutte
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mostra-persone]");
+    if (!b) return;
+    b.closest("section").querySelectorAll("tr[data-in-piu]").forEach((r) => (r.hidden = false));
+    b.remove();
+  });
   document.addEventListener("change", (e) => { if (e.target.matches("select[data-invia]")) e.target.form.submit(); });
 })();
