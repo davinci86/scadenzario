@@ -475,3 +475,48 @@ public/stile.css            sezione «DASHBOARD (nuova versione)» + @font-face
 public/fonts/               i caratteri
 src/views/tutorial.js       il giro guidato punta ai nuovi blocchi (data-tour)
 ```
+
+### Seconda revisione della dashboard
+
+- Sfondo più chiaro (`--sfondo: #f7f8fa`), bordi più leggeri, ombre quasi invisibili (`--ombra-lieve`), `--chip` per le etichette.
+- Schede in alto compatte e in orizzontale.
+- Priorità a gruppi (`priorita()`): imminenti, scadute (ordinate per `PESO`: scadenza, udienza, adempimento), da verificare, da assegnare.
+- «Assegna» solo a chi può cambiare gli incarichi (`puoAssegnare` = `puoModificare`).
+- Agenda: vista settimanale (predefinita, `?sett=AAAA-MM-GG`) e mensile (`?vista=mese&mese=AAAA-MM`), prossimo impegno nei giorni liberi.
+- Carico di lavoro con barre SVG (la regola di sicurezza blocca gli stili scritti nella pagina).
+- Etichette: «Panoramica dello studio», «Attività personali», «Cerca fascicolo», «Apri scadenzario», «Segna come letto».
+
+## Le statistiche
+
+Pagina `/statistiche` (menu laterale per tutti). Admin e titolari: studio + qualsiasi
+persona (`?persona=id`); gli altri solo le proprie (il parametro viene ignorato).
+Periodo `?mesi=3|6|12`, confronto con i mesi precedenti della stessa durata.
+
+Tutto si calcola dallo **storico** (righe «Stato: X → Y» con data e autore), senza tabelle nuove:
+- pratica chiusa = ultima chiusura (Depositato/Completato) non seguita da una riapertura;
+- passaggio = cambio di stato «in avanti» (`FASE`): il turno di prima (`turnoDi`) è completato
+  da chi ha cambiato lo stato; il tempo parte dall'inizio di quel turno (creazione o cambio precedente);
+- udienze tenute = «→ Tenuta»; rinviate = righe «Udienza rinviata al…».
+
+```
+src/db/statistiche.js       i calcoli (eventi, statisticheStudio, statistichePersona)
+src/routes/statistiche.js   la rotta e i permessi
+src/views/statistiche.js    la pagina e i grafici SVG
+public/js/statistiche.js    dettaglio al passaggio del mouse, scelta della persona
+test/statistiche.test.js
+guida/085-statistiche.md
+```
+
+## Terza revisione della dashboard
+
+- Udienze passate e ancora aperte: non sono «scadute» ma «Esito da registrare» (ambra), con i pulsanti
+  **Tenuta** (modulo rapido) e **Rinviata** (apre la scheda). Escluse dalle scadute anche nel carico di lavoro.
+- Dashboard personale: ogni attività una volta sola (scadute → esito → imminenti → prossime attività).
+- Carico di lavoro: blu per le attività aperte (il verde vuol dire completato).
+- Barretta di avanzamento più grande, con legenda e nome del passo al passaggio del mouse.
+- Storico della scheda come linea del tempo.
+- Barra in alto: ricerca sempre disponibile; «Nuova scadenza» per Admin ed Editor.
+- «Apri» leggero; bordeaux pieno solo per le azioni da fare (Assegna, Verifica, Tenuta).
+- Comunicazioni: messaggi dei colleghi evidenziati, promemoria automatici più discreti.
+- Agenda: numero di impegni su ogni giorno. Azioni rapide 2 × 2 (con Statistiche).
+- «Altre mie scadenze» chiusa quando è vuota.

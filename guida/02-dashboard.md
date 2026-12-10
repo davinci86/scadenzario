@@ -1,28 +1,33 @@
 titolo: La dashboard
 ruoli: tutti
 ---
-È la prima pagina dopo l'accesso. Ce ne sono due: quella **dello studio** (Admin, Editor e titolari) e quella **personale** (tutti gli altri). Accanto al saluto c'è sempre scritto se i numeri sono «di tutto lo studio» o «solo tuoi».
+È la prima pagina dopo l'accesso. Ce ne sono due: quella **dello studio** (Admin, Editor e titolari, con l'etichetta «Panoramica dello studio») e quella **personale** (tutti gli altri, con l'etichetta «Attività personali»).
 
 # Le schede in alto
-Sono **cliccabili**: un clic mostra sotto l'elenco di quel numero, un secondo clic (o «× torna a…») riporta all'elenco principale.
+Sono **cliccabili**: un clic mostra sotto l'elenco completo di quel numero, un secondo clic (o «× torna a…») riporta alle priorità.
 - Dashboard dello studio: attività aperte, scadute, da assegnare, termini da verificare, udienze dei prossimi 7 giorni.
 - Dashboard personale: tocca a te, scadute, entro 7 giorni, udienze della settimana.
 
-# L'elenco principale
-- **Richiede il tuo intervento** (studio): solo quello che ha bisogno di qualcuno. Scadute, senza persona di turno («Nessun incarico»), termini da verificare, udienze di oggi e domani.
-- **Le tue priorità** (personale): le tue scadute e quelle in cui il prossimo passo è tuo.
+# Le priorità, divise per gruppi
+- **Priorità dello studio**: prima gli **imminenti** (tutto quello che cade oggi o domani, udienze comprese), poi le **scadute**, le **udienze con l'esito da registrare**, i **termini da verificare** e le pratiche **da assegnare**.
+- **Le mie priorità**: **scadute**, **udienze con l'esito da registrare**, **impegni imminenti**, **prossime attività**. Ogni attività compare una volta sola; se il prossimo passo è tuo, sulla riga c'è scritto «tocca a te».
 
-Ogni riga mostra separati **urgenza** (es. «Scaduta da 2 giorni»), **stato** e, se manca, l'**assegnazione**. La barretta sotto indica a che punto è il lavoro: redazione, correzione, deposito.
+# Le udienze passate
+Un'udienza passata non è una scadenza mancata: probabilmente si è tenuta e nessuno ha aggiornato lo Scadenzario. Per questo non diventa rossa ma compare tra quelle con l'**esito da registrare**. Premi **Tenuta** se si è svolta, oppure **Rinviata**: si apre la scheda, dove indichi la nuova data.
 
-# A destra: azioni rapide e comunicazioni
-- **Azioni rapide**: cerca un cliente o un numero, nuova scadenza, segnala a un collega, dov'è un fascicolo, lo scadenzario completo.
-- **Comunicazioni**: fascicoli da confermare, segnalazioni e avvisi, raggruppati per pratica. **«Letto» toglie il messaggio, ma non risolve la pratica**: una scadenza critica resta nell'elenco finché non è sistemata davvero.
+Tra le scadute vengono prima i termini processuali, poi le udienze, poi gli adempimenti (es. un sollecito). Ogni gruppo mostra le prime righe: «Vedi tutte» apre l'elenco completo.
+
+Ogni riga mostra separati **urgenza** (es. «Scaduta da 2 giorni»), **stato** e, se manca, l'**assegnazione**. La barretta indica a che punto è il lavoro: redazione, correzione, deposito. Il pulsante pieno (bordeaux) indica un'azione da fare: «Assegna» (solo per chi può cambiare gli incarichi), «Verifica», «Tenuta». «Apri» è il pulsante leggero.
+
+# A destra: agenda e azioni rapide
+- **Agenda**: parte dalla settimana; con «Mese» vedi tutto il mese. Rosso le scadenze, blu le udienze, grigio la chiusura dello studio. Su ogni giorno c'è il numero di impegni. Clicca un giorno per vedere cosa c'è; se è libero, compare il **prossimo impegno**.
+- **Azioni rapide**: nuova scadenza, segnala, cerca fascicolo, apri scadenzario, statistiche. La ricerca è sempre nella barra in alto, in ogni pagina.
 
 # Più in basso
-- **Carico di lavoro** (studio): una riga per persona con attività, quelle di turno, le scadute e la situazione. Un clic sul nome apre lo scadenzario filtrato su quella persona.
-- **Agenda**: un calendario del mese. Rosso le scadenze, blu le udienze, grigio i giorni di chiusura. Clicca un giorno per vedere cosa c'è; le frecce cambiano mese.
-- **Le mie attività** / **Le altre mie scadenze**: in una tendina chiusa, per non occupare spazio.
+- **Carico di lavoro** (studio): una barra per persona: blu per le attività aperte, rossa per le scadute. Un clic sul nome apre lo scadenzario filtrato su quella persona. Chi non ha incarichi nello Scadenzario è elencato a parte: non è detto che sia libero, può essere impegnato in altro.
+- **Comunicazioni**: fascicoli da confermare, segnalazioni e avvisi, raggruppati per pratica. I messaggi dei colleghi hanno una barretta bordeaux a sinistra; i promemoria automatici sono più discreti. **«Segna come letto» toglie il messaggio, ma non risolve la pratica**: una scadenza critica resta tra le priorità finché non è sistemata davvero.
+- **Le mie attività** / **Altre mie scadenze**: le scadenze in cui hai un incarico ma non è il tuo turno.
 
 # Aprire una scadenza
-- **Un clic** sul nome o su «Apri» apre il pannello laterale, senza lasciare la pagina.
+- **Un clic** sul nome o sul pulsante apre il pannello laterale, senza lasciare la pagina.
 - **Ctrl + clic** la apre in una nuova scheda del browser.

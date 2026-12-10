@@ -44,10 +44,15 @@ function rottePagine(db) {
     const u = req.utente;
     const oggiT = oggi();
     const mese = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.mese ?? "")) ? req.query.mese : oggiT.slice(0, 7);
+    // L'agenda: vista settimanale (predefinita) o mensile; ?sett=AAAA-MM-GG sceglie la settimana
+    const sett = eValida(String(req.query.sett ?? "")) ? req.query.sett : null;
+    const vista = req.query.vista === "mese" ? "mese" : "settimana";
     const mie = elencoScadenze(db, { persona: u.id });
     const dati = {
       mie,
       mese,
+      sett,
+      vista,
       chiusure: chiusure(db),
       admin: eAdmin(u),
       puoInserire: puoModificare(u),
@@ -59,19 +64,18 @@ function rottePagine(db) {
     if (puoModificare(u) || u.titolare) {
       const aperte = elencoScadenze(db, {});
       const g = (s) => giorniDaOggi(s.data, oggiT);
-      const scadute = aperte.filter((s) => g(s) < 0);
+      // Le udienze passate non sono «scadute»: hanno l'esito da registrare (tenuta o rinviata)
+      const scadute = aperte.filter((s) => s.tipo !== "udienza" && g(s) < 0);
+      const esito = aperte.filter((s) => s.tipo === "udienza" && g(s) < 0);
       const scoperte = aperte.filter(daAssegnare);
       const daVerificare = aperte.filter((s) => s.da_verificare);
       const udienze = aperte.filter((s) => s.tipo === "udienza" && g(s) >= 0 && g(s) <= 7);
-      // Le criticità: scadute, scoperte, da verificare, udienze di oggi e domani.
-      const criticita = [...new Set([...scadute, ...scoperte, ...daVerificare, ...udienze.filter((s) => g(s) <= 1)])]
-        .sort((a, b) => a.data.localeCompare(b.data) || (a.ora ?? "").localeCompare(b.ora ?? "")); // le scadute hanno le date più vecchie: vengono prima
       // Il carico di ognuno: attività con un incarico, quante di turno, quante scadute
       const carico = utentiAttivi(db).map((persona) => {
         const sue = aperte.filter((s) => s.squadra.some((p) => p.id === persona.id));
-        return { persona, attivita: sue.length, turno: sue.filter((s) => s.diTurno?.id === persona.id).length, scadute: sue.filter((s) => g(s) < 0).length };
+        return { persona, attivita: sue.length, turno: sue.filter((s) => s.diTurno?.id === persona.id).length, scadute: sue.filter((s) => s.tipo !== "udienza" && g(s) < 0).length };
       }).sort((a, b) => b.scadute - a.scadute || b.turno - a.turno || b.attivita - a.attivita || a.persona.nome.localeCompare(b.persona.nome));
-      dati.studio = { aperte, scadute, daAssegnare: scoperte, daVerificare, udienze, criticita, carico, eventi: aperte };
+      dati.studio = { aperte, scadute, esito, daAssegnare: scoperte, daVerificare, udienze, carico, eventi: aperte };
     }
     // Il tutorial: al primo accesso, oppure se richiesto ("Rivedi il tutorial")
     dati.tutorial = req.query.tutorial === "1" || !u.tutorialVisto;

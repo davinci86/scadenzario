@@ -142,3 +142,44 @@ test("le scadenze di prima (squadra con referente) diventano incarichi", async (
   assert.deepEqual(incarichiDi(db, sid), { redattore: id(db, "m.deluca"), correttore: id(db, "d.carlomusto") });
   assert.equal(migraIncarichi(db), 0); // una volta sola
 });
+
+test("dashboard: «Assegna» solo per chi può cambiare gli incarichi; gli altri vedono «Apri»", async (t) => {
+  const { db, indirizzo, admin } = await prepara(t);
+  // Una scadenza in «Da correggere» senza correttore: manca chi deve fare il prossimo passo.
+  // Il redattore è g.esposito (collaboratrice), che la vede nella sua dashboard.
+  await invia(indirizzo, "/scadenze", admin, [...nuovoRicorso(db), ["incarichi_toccati", "1"],
+    ["incarico_redattore", id(db, "g.esposito")], ["incarico_correttore", ""], ["incarico_deposito", ""]]);
+  const s = ultima(db);
+  db.prepare("UPDATE scadenze SET stato = 'Da correggere' WHERE id = ?").run(s.id);
+  const perAdmin = await (await apri(indirizzo, "/", admin)).text();
+  assert.match(perAdmin, />Assegna</);
+  const perEsposito = await (await apri(indirizzo, "/", (await accedi(indirizzo, "g.esposito")).cookie)).text();
+  assert.match(perEsposito, /Cliente di prova/);
+  assert.doesNotMatch(perEsposito, />Assegna</);
+});
+
+test("dashboard: un'udienza passata non è «scaduta» ma ha l'esito da registrare, con «Tenuta» a portata di mano", async (t) => {
+  const { db, indirizzo, admin } = await prepara(t);
+  await invia(indirizzo, "/scadenze", admin, [["tipo", "udienza"], ["cliente", "Udienza passata"], ["attivita", "Udienza di prova"],
+    ["data", aggiungiGiorni(oggi(), -5)], ["ora", "09:00"], ["incarichi_toccati", "1"], ["incarico_udienza", id(db, "l.romano")]]);
+  const s = ultima(db);
+  const pagina = await (await apri(indirizzo, "/", admin)).text();
+  assert.match(pagina, /Esito da registrare/);
+  assert.doesNotMatch(pagina.split('data-elenco="scadute"')[1].split('data-elenco=')[0], /Udienza passata/);
+  assert.match(pagina, new RegExp(`action="/scadenze/${s.id}/stato" data-rapido><input type="hidden" name="stato" value="Tenuta">`));
+  // Romano, che segue l'udienza, la segna come tenuta
+  const romano = (await accedi(indirizzo, "l.romano")).cookie;
+  await invia(indirizzo, `/scadenze/${s.id}/stato`, romano, [["stato", "Tenuta"]]);
+  assert.equal(db.prepare("SELECT stato FROM scadenze WHERE id = ?").get(s.id).stato, "Tenuta");
+});
+
+test("dashboard personale: ogni attività compare una volta sola tra le priorità", async (t) => {
+  const { db, indirizzo, admin } = await prepara(t);
+  // Un'udienza domani che segue Romano: «tocca a lui» ed è imminente, ma deve comparire una volta
+  await invia(indirizzo, "/scadenze", admin, [["tipo", "udienza"], ["cliente", "Una volta sola"], ["attivita", "Udienza"],
+    ["data", aggiungiGiorni(oggi(), 1)], ["ora", "10:15"], ["incarichi_toccati", "1"], ["incarico_udienza", id(db, "l.romano")]]);
+  const romano = (await accedi(indirizzo, "l.romano")).cookie;
+  const pagina = await (await apri(indirizzo, "/", romano)).text();
+  const priorita = pagina.split('data-elenco="prio"')[1].split('data-elenco="tocca"')[0];
+  assert.equal(priorita.match(/class="tit"[^>]*>Una volta sola/g).length, 1);
+});

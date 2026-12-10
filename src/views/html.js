@@ -24,6 +24,7 @@ const ICONE = {
   fascicoli: '<path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 6.5z"/><path d="M8 13h8"/>',
   backup: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v6c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-6M4.5 11.5v6c0 1.5 3.4 2.8 7.5 2.8"/><path d="M17.5 15.5v5M15 18l2.5 2.5L20 18"/>',
   impostazioni: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  statistiche: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
   guida: '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v17H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 4.5A1.5 1.5 0 0 0 18.5 3H13v17h5.5a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M11 20c0-.8.9-1.5 2-1.5"/>',
   comprimi: '<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
 };
@@ -34,7 +35,7 @@ const icona = (nome) =>
 // "attiva" indica quale voce del menu evidenziare.
 function layout({ titolo, utente, attiva = "", contenuto, script = [] }) {
   const voci = [["/", "Dashboard", "dash"], ["/scadenzario", "Scadenzario", "scadenzario"],
-    ["/segnalazioni", "Segnalazioni", "segnalazioni"], ["/fascicoli", "Fascicoli", "fascicoli"], ["/guida", "Guida", "guida"]];
+    ["/segnalazioni", "Segnalazioni", "segnalazioni"], ["/fascicoli", "Fascicoli", "fascicoli"], ["/statistiche", "Statistiche", "statistiche"], ["/guida", "Guida", "guida"]];
   if (utente && (utente.ruolo === "admin" || utente.titolare)) voci.push(["/ingressi", "Ingressi", "ingressi"]);
   if (utente && utente.ruolo === "admin") voci.push(["/admin/utenti", "Utenti", "utenti"], ["/admin/registro", "Registro", "registro"], ["/admin/backup", "Backup", "backup"], ["/admin/impostazioni", "Impostazioni", "impostazioni"]);
 
@@ -52,7 +53,11 @@ function layout({ titolo, utente, attiva = "", contenuto, script = [] }) {
 
   const barraAlta = utente ? `
 <header class="top"><div class="top-in">
+      <form class="cerca-alto" method="get" action="/scadenzario" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input name="q" placeholder="Cerca cliente, attività o n. fascicolo" aria-label="Cerca nello scadenzario"></form>
       <div class="spazio"></div>
+      ${utente.ruolo === "admin" || utente.ruolo === "editor" ? `<a class="nuova-alto" href="/scadenze/nuova" data-nuova><span aria-hidden="true">＋</span><span class="testo">Nuova scadenza</span></a>` : ""}
       <div class="io">
         <button class="campanella" type="button" data-campanella aria-label="Notifiche" title="Notifiche">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>

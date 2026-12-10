@@ -23,20 +23,20 @@ function passiTutorial(utente) {
     { dove: "[data-gruppo='studio']", titolo: "I numeri dello studio",
       testo: "Cinque schede: scadenze aperte, scadute, da assegnare, da verificare e udienze dei prossimi 7 giorni. " +
         "Sono cliccabili: un clic mostra sotto l'elenco di quel numero, un secondo clic torna alle criticità." },
-    { dove: "[data-tour='criticita']", titolo: "Richiede il tuo intervento",
-      testo: "Qui c'è solo quello che ha bisogno di qualcuno: scadute, senza persona di turno, termini da verificare, udienze di oggi e domani. " +
-        "Per ognuna leggi lo stato, l'urgenza e chi manca; il pulsante a destra apre la scheda di lato." },
+    { dove: "[data-tour='criticita']", titolo: "Priorità dello studio",
+      testo: "Divise per gruppi: in cima gli impegni imminenti (oggi e domani), poi le scadute (prima i termini processuali), " +
+        "i termini da verificare e le pratiche da assegnare. «Vedi tutte» apre l'elenco completo; il pulsante a destra apre la scheda di lato." },
     { dove: "[data-tour='carico']", titolo: "Il carico di lavoro",
-      testo: "Una riga per persona: quante attività ha, quante tocca a lei adesso e quante sono scadute. " +
-        "Un clic sul nome apre lo scadenzario filtrato su di lei." },
+      testo: "Una barra per persona: in verde le attività in regola, in rosso le scadute. " +
+        "Un clic sul nome apre lo scadenzario filtrato su di lei. Chi non ha incarichi qui non è detto che sia libero." },
     { dove: "[data-tour='mie']", titolo: "Le tue attività",
       testo: "Le scadenze in cui hai un incarico tu sono qui sotto, chiuse in una tendina per non occupare spazio." },
     // ── Dashboard personale ──
     { dove: "[data-gruppo='mie']", titolo: "Ogni mattina parti da qui",
       testo: "«Tocca a te»: il prossimo passo è tuo. «Scadute» in rosso: un termine superato e non chiuso, aprilo subito. " +
         "Le schede sono cliccabili e mostrano sotto il loro elenco." },
-    { dove: "[data-tour='tocca']", titolo: "Le tue priorità",
-      testo: "Qui ci sono le scadute e quelle in cui il prossimo passo è tuo. Esempio: sei correttore di un ricorso; quando il redattore " +
+    { dove: "[data-tour='tocca']", titolo: "Le mie priorità",
+      testo: "Divise per gruppi, e ogni attività compare una volta sola: scadute, udienze con l'esito da registrare, impegni imminenti, prossime attività. Esempio: sei correttore di un ricorso; quando il redattore " +
         "porta lo stato a «Da correggere», il ricorso compare qui e ti arriva la notifica «Tocca a te: correggere la bozza»." },
     { dove: "[data-tour='altre']", titolo: "Le altre tue scadenze",
       testo: "Quelle in cui hai un incarico ma non è il tuo turno: ad esempio sei tu a depositare, ma la bozza è ancora in elaborazione." },
@@ -44,9 +44,10 @@ function passiTutorial(utente) {
     { dove: "[data-tour='strumenti']", titolo: "Azioni rapide",
       testo: "Cerca un cliente o un numero di RG, inserisci una scadenza, segnala qualcosa a un collega, trova un fascicolo." },
     { dove: "[data-tour='agenda']", titolo: "L'agenda",
-      testo: "Rosso le scadenze, blu le udienze, grigio i giorni di chiusura. Clicca un giorno per vedere cosa c'è; le frecce cambiano mese." },
+      testo: "Parte dalla settimana; con «Mese» vedi tutto il mese. Rosso le scadenze, blu le udienze, grigio la chiusura. " +
+        "Clicca un giorno per vedere cosa c'è: se è libero, compare il prossimo impegno." },
     { dove: "[data-tour='comunicazioni']", titolo: "Le comunicazioni",
-      testo: "Fascicoli da confermare, segnalazioni e avvisi, raggruppati per pratica. «Letto» toglie il messaggio, " +
+      testo: "Fascicoli da confermare, segnalazioni e avvisi, raggruppati per pratica. «Segna come letto» toglie il messaggio, " +
         "ma non risolve la pratica: quella resta tra le criticità finché non è sistemata davvero." },
     { dove: ".barra-voci a[href='/scadenzario']", titolo: "Finito il tuo passo? Cambia lo stato",
       testo: "Apri la scadenza e clicca il nuovo stato: hai finito la bozza → «Da correggere»; hai corretto → «Da depositare»; " +

@@ -18,6 +18,7 @@ const { rotteImpostazioni } = require("./routes/impostazioni");
 const { rotteGuida } = require("./routes/guida");
 const { rotteScadenze } = require("./routes/scadenze");
 const { rotteNotifiche } = require("./routes/notifiche");
+const { rotteStatistiche } = require("./routes/statistiche");
 const { paginaErrore } = require("./views/errore");
 
 function creaApp(db) {
@@ -57,6 +58,7 @@ function creaApp(db) {
   app.use(rotteGuida(db));
   app.use(rotteScadenze(db));
   app.use(rotteNotifiche(db));
+  app.use(rotteStatistiche(db));
 
   // 6. Nessuna rotta ha risposto: pagina inesistente
   app.use((req, res) => {

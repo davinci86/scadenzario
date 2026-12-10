@@ -12,7 +12,7 @@
 // solo per i messaggi, non fa sparire una scadenza superata o scoperta.
 // ─────────────────────────────────────────────────────────────
 const { esc, layout } = require("./html");
-const { formattaEsteso, giorniDaOggi, oggi } = require("../dominio/date");
+const { formattaEsteso, giorniDaOggi, oggi, aggiungiGiorni } = require("../dominio/date");
 const { COMPITI, compitiDi } = require("../dominio/incarichi");
 const { campione } = require("./scadenze-comuni");
 const { segnapostoTutorial } = require("./tutorial");
@@ -41,6 +41,8 @@ const icona = (nome) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 function urgenza(s) {
   const g = giorniDaOggi(s.data);
   const udienza = s.tipo === "udienza";
+  // Un'udienza passata non è una scadenza mancata: probabilmente si è tenuta e va solo registrato l'esito
+  if (udienza && g < 0) return `<span class="etic att">Esito da registrare</span>`;
   if (g < 0) return `<span class="etic urg">Scaduta da ${-g} ${-g === 1 ? "giorno" : "giorni"}</span>`;
   if (g === 0) return `<span class="etic urg">${udienza ? "Udienza oggi" : "Scade oggi"}</span>`;
   if (g === 1) return `<span class="etic ${udienza ? "udi" : "att"}">${udienza ? "Udienza domani" : "Scade domani"}</span>`;
@@ -74,22 +76,56 @@ const PASSO = { "Da iniziare": 0, "In elaborazione": 0, "Da correggere": 1, "Da 
 function avanzamento(s, utente) {
   if (s.tipo === "udienza" || PASSO[s.stato] === undefined) return "";
   const n = PASSO[s.stato];
-  const tratti = [0, 1, 2].map((i) => `<span class="${i < n ? "f" : i === n ? "c" : ""}"></span>`).join("");
-  const chi = s.diTurno?.id === utente.id ? "tocca a te" : "tocca";
-  return `<div class="flusso" aria-label="Avanzamento">${tratti}<em>${chi}: ${["redazione", "correzione", "deposito"][n]}</em></div>`;
+  const NOMI = ["Redazione", "Correzione", "Deposito"];
+  const tratti = [0, 1, 2].map((i) => `<span class="${i < n ? "f" : i === n ? "c" : ""}" title="${NOMI[i]}: ${i < n ? "fatta" : i === n ? "in corso" : "in attesa"}"></span>`).join("");
+  // Solo la barretta: chi è di turno è già scritto nella riga
+  const fase = ["redazione", "correzione", "deposito"][n];
+  return `<span class="flusso" role="img" aria-label="A che punto è: ${fase}" title="A che punto è: ${fase}">${tratti}</span>`;
 }
 
-// Una riga dell'elenco, con l'azione giusta già sulla riga
-function riga(s, utente, { admin = false } = {}) {
+// Una riga dell'elenco, compatta: titolo, poi etichette e dettagli sulla stessa riga.
+// «Assegna» compare solo a chi può davvero cambiare gli incarichi (Admin ed Editor):
+// gli altri vedono «Apri».
+function riga(s, utente, { admin = false, puoAssegnare = false } = {}) {
   const g = giorniDaOggi(s.data);
-  const colore = g < 0 || g === 0 ? "" : s.tipo === "udienza" ? "blu" : g <= 7 || s.da_verificare || assegnazione(s) ? "att" : "quieta";
-  const azione = assegnazione(s) ? "Assegna" : s.da_verificare && admin ? "Verifica" : "Apri";
-  const mia = s.diTurno?.id === utente.id;
+  const esito = s.tipo === "udienza" && g < 0;
+  const colore = esito ? "att" : g <= 0 ? "" : s.tipo === "udienza" ? "blu" : g <= 7 || s.da_verificare || assegnazione(s) ? "att" : "quieta";
+  // Il bordeaux pieno è riservato alle azioni da fare (Assegna, Verifica, l'esito di un'udienza);
+  // «Apri» resta un pulsante leggero.
+  let azioni;
+  if (esito && (puoAssegnare || s.squadra.some((p) => p.id === utente.id))) {
+    azioni = `<span class="az-gruppo"><form method="post" action="/scadenze/${s.id}/stato" data-rapido><input type="hidden" name="stato" value="Tenuta"><button class="az piena" title="L'udienza si è tenuta">Tenuta</button></form>
+      <a class="az" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}" title="Apri la scheda e indica la nuova data">Rinviata</a></span>`;
+  } else if (assegnazione(s) && puoAssegnare) {
+    azioni = `<a class="az piena" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">Assegna</a>`;
+  } else if (s.da_verificare && admin) {
+    azioni = `<a class="az piena" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">Verifica</a>`;
+  } else {
+    azioni = `<a class="az" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">Apri</a>`;
+  }
   return `<div class="crit ${colore}"><span class="barretta"></span>
     <div><a class="tit" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">${esc(s.cliente)} · ${esc(s.attivita)}</a>
-      <div class="det">${dettaglio(s, utente)}</div>
-      <div>${urgenza(s)}${stato(s)}${assegnazione(s)}${verifica(s)}</div>${avanzamento(s, utente)}</div>
-    <a class="az${mia || g < 0 ? " piena" : ""}" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">${azione}</a></div>`;
+      <div class="det">${urgenza(s)}${stato(s)}${assegnazione(s)}${verifica(s)}<span class="testo-det">${dettaglio(s, utente)}</span>${avanzamento(s, utente)}</div></div>
+    ${azioni}</div>`;
+}
+
+// Il peso di un'attività tra le scadute: prima i termini processuali, poi le
+// udienze, poi gli adempimenti (es. un sollecito). Quando arriverà il catalogo
+// dello studio, il peso potrà dipendere anche dall'atto.
+const PESO = { scadenza: 0, udienza: 1, adempimento: 2 };
+const perPeso = (a, b) => (PESO[a.tipo] ?? 3) - (PESO[b.tipo] ?? 3) || a.data.localeCompare(b.data);
+const perData = (a, b) => a.data.localeCompare(b.data) || (a.ora ?? "").localeCompare(b.ora ?? "");
+
+// Le priorità divise per gruppi: ogni gruppo mostra le prime righe e
+// «Vedi tutte» apre l'elenco completo (lo stesso della scheda in alto).
+// gruppi: [{ chiave, titolo, colore, righe (html), max, filtro }]
+const LEGENDA_FLUSSO = `<p class="leg-flusso"><span class="flusso"><span class="f"></span></span>fatto <span class="flusso"><span class="c"></span></span>in corso <span class="flusso"><span></span></span>in attesa · i tre trattini sono redazione, correzione e deposito</p>`;
+function priorita(gruppi, vuoto) {
+  const pieni = gruppi.filter((g) => g.righe.length);
+  if (!pieni.length) return `<div class="vuoto4"><b>✓</b>${vuoto}</div>`;
+  return LEGENDA_FLUSSO + pieni.map((g) => `<div class="gruppo ${g.colore}"><h3>${g.titolo} <span>· ${g.righe.length}</span></h3>
+    ${g.righe.slice(0, g.max).join("")}
+    ${g.righe.length > g.max && g.filtro ? `<button type="button" class="tutte" data-filtro="${g.filtro}">Vedi tutte (${g.righe.length}) ›</button>` : ""}</div>`).join("");
 }
 
 // ── Le schede in alto e i loro elenchi ──
@@ -104,8 +140,8 @@ function pannelloElenchi(id, liste, tour) {
     const l = liste[k];
     return `<div class="elenco-d" data-elenco="${k}"${i ? " hidden" : ""}>
       <h2><span>${l.titolo}${i ? ` <button type="button" class="torna" data-filtro="${chiavi[0]}">× torna a «${liste[chiavi[0]].titolo}»</button>` : ""}</span> <small>${l.sotto}</small></h2>
-      ${l.righe.length ? l.righe.slice(0, 8).join("") : `<div class="vuoto4"><b>✓</b>${l.vuoto}</div>`}
-      ${l.righe.length > 8 ? `<a class="tutte" href="${l.tutte ?? "/scadenzario"}">Vedi tutte (${l.righe.length}) nello scadenzario ›</a>` : l.tutte && l.righe.length ? `<a class="tutte" href="${l.tutte}">Apri nello scadenzario ›</a>` : ""}
+      ${l.html ?? (l.righe.length ? l.righe.slice(0, 8).join("") : `<div class="vuoto4"><b>✓</b>${l.vuoto}</div>`)}
+      ${l.html ? "" : l.righe.length > 8 ? `<a class="tutte" href="${l.tutte ?? "/scadenzario"}">Vedi tutte (${l.righe.length}) nello scadenzario ›</a>` : l.tutte && l.righe.length ? `<a class="tutte" href="${l.tutte}">Apri nello scadenzario ›</a>` : ""}
     </div>`;
   }).join("")}</section>`;
 }
@@ -114,11 +150,11 @@ function pannelloElenchi(id, liste, tour) {
 function comunicazioni(d) {
   const righe = [];
   for (const f of d.fascicoliDaConfermare) {
-    righe.push(`<div class="com"><span><b>Fascicolo ${esc(f.numero)}</b> da confermare<small>${esc(f.chi_nome ?? "")} te lo ha consegnato</small></span>
+    righe.push(`<div class="com pers"><span><b>Fascicolo ${esc(f.numero)}</b> da confermare<small>${esc(f.chi_nome ?? "")} te lo ha consegnato</small></span>
       <a class="letto" href="/fascicoli?n=${encodeURIComponent(f.numero)}">Conferma</a></div>`);
   }
   for (const s of d.segnalazioni) {
-    righe.push(`<div class="com"><span>Segnalazione di ${esc(s.da_nome)}${s.priorita === "importante" ? ` · <b class="imp">importante</b>` : ""}<small>«${esc(s.oggetto)}»</small></span>
+    righe.push(`<div class="com pers"><span>Segnalazione di ${esc(s.da_nome)}${s.priorita === "importante" ? ` · <b class="imp">importante</b>` : ""}<small>«${esc(s.oggetto)}»</small></span>
       <a class="letto" href="/segnalazioni">Apri</a></div>`);
   }
   // Le notifiche della stessa pratica diventano una riga sola (es. i promemoria a 48 e 24 ore)
@@ -131,105 +167,167 @@ function comunicazioni(d) {
   for (const [, el] of gruppi) {
     const n = el[0];
     const azione = n.scadenza_id ? `/notifiche/scadenza/${n.scadenza_id}/lette` : `/notifiche/${n.id}/letta`;
-    righe.push(`<div class="com"><span>${n.scadenza_id ? `<a href="/scadenze/${n.scadenza_id}" target="_blank" data-scadenza="${n.scadenza_id}">${esc(n.cliente)}</a>` : esc(n.testo)}${el.length > 1 ? ` <span class="num" title="Notifiche di questa pratica">${el.length}</span>` : ""}
-      <small>${n.scadenza_id ? esc(n.testo) : ""}</small></span>
-      <form method="post" action="${azione}" data-rapido><button class="letto">Letto</button></form></div>`);
+    righe.push(`<div class="com${n.tipo === "promemoria" ? " auto" : ""}"><span>${n.scadenza_id ? `<a href="/scadenze/${n.scadenza_id}" target="_blank" data-scadenza="${n.scadenza_id}">${esc(n.cliente)}</a>` : esc(n.testo)}${el.length > 1 ? ` <span class="num" title="Notifiche di questa pratica">${el.length}</span>` : ""}
+      <small>${n.tipo === "promemoria" ? "Promemoria automatico · " : ""}${n.scadenza_id ? esc(n.testo) : ""}</small></span>
+      <form method="post" action="${azione}" data-rapido><button class="letto">Segna come letto</button></form></div>`);
   }
   return `<section class="box" data-tour="comunicazioni"><h2>Comunicazioni <small>raggruppate per pratica</small></h2>
-    ${righe.length ? righe.slice(0, 7).join("") : `<div class="vuoto4"><b>✓</b>Nessun messaggio nuovo.</div>`}
-    ${righe.length > 7 ? `<p class="nota spazio-sopra">Le altre nella campanella in alto.</p>` : ""}
-    <p class="nota-letto">«Letto» toglie il messaggio, non risolve la pratica.</p></section>`;
+    ${righe.length ? righe.slice(0, 5).join("") : `<div class="vuoto4"><b>✓</b>Nessun messaggio nuovo.</div>`}
+    ${righe.length > 5 ? `<p class="nota spazio-sopra">Le altre nella campanella in alto.</p>` : ""}
+    <p class="nota-letto">«Segna come letto» toglie il messaggio, non risolve la pratica.</p></section>`;
 }
 
-// ── Azioni rapide: gli strumenti, sempre a portata di mano ──
+// ── Azioni rapide: gli strumenti, compatti ──
 const azioniRapide = (puoInserire) => `<section class="box" data-tour="strumenti"><h2>Azioni rapide</h2>
-  <form class="cerca4" method="get" action="/scadenzario" role="search"><input name="q" placeholder="Cerca cliente, attività o n. fascicolo" aria-label="Cerca nello scadenzario"></form>
   <div class="rapide">
     ${puoInserire ? `<a class="pri" href="/scadenze/nuova" data-nuova><span class="i">＋</span>Nuova scadenza</a>` : ""}
-    <a href="/segnalazioni/nuova" data-segnala><span class="i">✉</span>Segnala a un collega</a>
-    <a href="/fascicoli"><span class="i">▤</span>Dov'è un fascicolo?</a>
-    <a href="/scadenzario"><span class="i">≡</span>Lo scadenzario completo</a>
+    <a href="/segnalazioni/nuova" data-segnala><span class="i">✉</span>Segnala</a>
+    <a href="/fascicoli"><span class="i">▤</span>Cerca fascicolo</a>
+    <a href="/scadenzario"><span class="i">≡</span>Apri scadenzario</a>
+    <a href="/statistiche"><span class="i">▥</span>Statistiche</a>
   </div></section>`;
 
-// ── Il calendario del mese ──
-function calendario(mese, eventi, chiusure, scope) {
-  const [a, m] = mese.split("-").map(Number);
-  const primo = new Date(Date.UTC(a, m - 1, 1));
-  const giorni = new Date(Date.UTC(a, m, 0)).getUTCDate();
-  const vuoteIniziali = (primo.getUTCDay() + 6) % 7; // lunedì = 0
+// ── L'agenda: vista settimanale (predefinita) e mensile ──
+// Le due viste sono già nella pagina: i pulsanti «Settimana» e «Mese»
+// passano dall'una all'altra senza ricaricare (public/js/dashboard.js).
+const SETT = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+const maiuscola = (t) => t.replace(/^./, (c) => c.toUpperCase());
+const lunediDi = (t) => aggiungiGiorni(t, -((new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7));
+
+function agenda(d, eventi, scope) {
   const oggiT = oggi();
+  const perGiorno = new Map();
+  for (const s of [...eventi].sort(perData)) { if (!perGiorno.has(s.data)) perGiorno.set(s.data, []); perGiorno.get(s.data).push(s); }
+  const chiusure = d.chiusure;
+  const prossimo = (t) => [...eventi].filter((s) => s.data > t && s.data >= oggiT).sort(perData)[0];
+
+  // Le pillole di un giorno: scadenze (rosso), udienze (blu, con l'ora), chiusura (grigio)
+  const pillole = (t, max) => {
+    const ev = perGiorno.get(t) ?? [];
+    const p = ev.map((s) => s.tipo === "udienza"
+      ? `<span class="pill u">${esc(s.ora || "udienza")}</span>`
+      : `<span class="pill ${t < oggiT ? "scad" : "s"}">${esc(s.cliente.split(" ")[0])}</span>`);
+    if (chiusure.has(t)) p.push(`<span class="pill c">chiuso</span>`);
+    return p.length > max ? p.slice(0, max - 1).join("") + `<span class="pill altro">+${p.length - max + 1}</span>` : p.join("");
+  };
+  const conta = (t) => { const n = (perGiorno.get(t) ?? []).length; return n ? `<span class="conta" title="${n} ${n === 1 ? "impegno" : "impegni"}">${n}</span>` : ""; };
+  const cella = (t, col, classeExtra = "") => {
+    const n = (perGiorno.get(t) ?? []).length;
+    return `<button type="button" class="cella${col > 4 ? " fest" : ""}${t < oggiT ? " passato" : ""}${t === oggiT ? " oggi" : ""}${classeExtra}" data-giorno="${t}" aria-label="${Number(t.slice(8))} ${MESI[Number(t.slice(5, 7)) - 1]}${n ? `, ${n} impegni` : ""}">`;
+  };
+
+  // Settimana
+  const lun = lunediDi(d.sett ?? oggiT);
+  const giorniSett = [0, 1, 2, 3, 4, 5, 6].map((i) => aggiungiGiorni(lun, i));
+  const fine = giorniSett[6];
+  const titoloSett = lun.slice(5, 7) === fine.slice(5, 7)
+    ? `${Number(lun.slice(8))} – ${Number(fine.slice(8))} ${MESI[Number(fine.slice(5, 7)) - 1]} ${fine.slice(0, 4)}`
+    : `${giornoMese(lun)} – ${giornoMese(fine)} ${fine.slice(0, 4)}`;
+  const vistaSett = `<div class="sett5">${giorniSett.map((t, i) =>
+    `${cella(t, i)}<span class="gs">${SETT[i]}</span><span class="gn">${Number(t.slice(8))}</span>${conta(t)}${pillole(t, 3)}</button>`).join("")}</div>`;
+
+  // Mese
+  const [a, m] = d.mese.split("-").map(Number);
+  const giorni = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  const vuoteIniziali = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;
+  let celle = SETT.map((g, i) => `<span class="gs${i > 4 ? " fest" : ""}">${g}</span>`).join("") + '<span class="cella vuota"></span>'.repeat(vuoteIniziali);
+  const giorniMese = [];
+  for (let g = 1; g <= giorni; g++) {
+    const t = `${d.mese}-${String(g).padStart(2, "0")}`;
+    giorniMese.push(t);
+    celle += `${cella(t, (vuoteIniziali + g - 1) % 7)}<span class="gn">${g}</span>${conta(t)}${pillole(t, 2)}</button>`;
+  }
+  celle += '<span class="cella vuota"></span>'.repeat((7 - ((vuoteIniziali + giorni) % 7)) % 7);
   const prec = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
   const succ = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
-  const perGiorno = new Map();
-  for (const s of eventi) { if (!perGiorno.has(s.data)) perGiorno.set(s.data, []); perGiorno.get(s.data).push(s); }
 
-  let celle = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"].map((g, i) => `<span class="gs${i > 4 ? " fest" : ""}">${g}</span>`).join("");
-  celle += '<span class="cella vuota"></span>'.repeat(vuoteIniziali);
-  let dettagli = "";
-  const giornoIniziale = oggiT.startsWith(mese) ? oggiT : [...perGiorno.keys()].sort()[0] ?? `${mese}-01`;
-  for (let g = 1; g <= giorni; g++) {
-    const t = `${mese}-${String(g).padStart(2, "0")}`;
-    const col = (vuoteIniziali + g - 1) % 7;
+  // Il giorno scelto all'inizio: oggi, se si vede; altrimenti il primo giorno della vista
+  const visibili = d.vista === "mese" ? giorniMese : giorniSett;
+  const scelto = visibili.includes(oggiT) ? oggiT : visibili[0];
+
+  // Il dettaglio di ogni giorno (già nella pagina). Se il giorno è vuoto, il prossimo impegno.
+  const dettagli = [...new Set([...giorniSett, ...giorniMese])].map((t) => {
     const ev = perGiorno.get(t) ?? [];
-    const sc = ev.filter((s) => s.tipo !== "udienza"), ud = ev.filter((s) => s.tipo === "udienza");
-    let pill = "";
-    if (sc.length) pill += `<span class="pill ${t < oggiT ? "scad" : "s"}">${sc.length === 1 ? esc(sc[0].cliente.split(" ")[0]) : `${sc.length} scadenze`}</span>`;
-    pill += ud.map((s) => `<span class="pill u">${esc(s.ora || "udienza")}</span>`).join("");
-    if (chiusure.has(t)) pill += `<span class="pill c">chiuso</span>`;
-    celle += `<button type="button" class="cella${col > 4 ? " fest" : ""}${t < oggiT ? " passato" : ""}${t === oggiT ? " oggi" : ""}${t === giornoIniziale ? " sel" : ""}" data-giorno="${t}" aria-label="${g} ${MESI[m - 1]}${ev.length ? `, ${ev.length} impegni` : ""}"><span class="gn">${g}</span>${pill}</button>`;
-    // Il dettaglio di ogni giorno è già nella pagina: cliccando si mostra (niente attese)
-    const titolo = `${giornoSett(t).replace(/^./, (c) => c.toUpperCase())} ${g} ${MESI[m - 1]}${t === oggiT ? " · oggi" : ""}`;
-    dettagli += `<div class="det5" data-dettaglio="${t}"${t === giornoIniziale ? "" : " hidden"}><h3>${titolo}</h3>${
-      ev.length || chiusure.has(t)
-        ? ev.map((s) => `<a class="ev" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}"><i class="${s.tipo === "udienza" ? "u" : "s"}"></i>
-            <span class="ora">${s.tipo === "udienza" ? esc(s.ora || "—") : "scade"}</span>
-            <span><b>${esc(s.cliente)}</b><small>${esc(s.attivita)}${s.diTurno ? ` · tocca a ${esc(cognome(s.diTurno.nome))}` : ""}</small></span></a>`).join("")
-          + (chiusure.has(t) ? `<div class="ev"><i class="c"></i><span class="ora"></span><span><b>Studio chiuso</b><small>${esc(chiusure.get(t))}</small></span></div>` : "")
-        : `<p class="nulla">Niente in programma.</p>`}</div>`;
-  }
-  const resto = (7 - ((vuoteIniziali + giorni) % 7)) % 7;
-  celle += '<span class="cella vuota"></span>'.repeat(resto);
-  return `<section class="box" data-tour="agenda"><h2>${scope === "studio" ? "Agenda dello studio" : "La mia agenda"}
-    <span class="mese-nav"><a href="/?mese=${prec}" aria-label="Mese precedente">‹</a><b>${MESI[m - 1].replace(/^./, (c) => c.toUpperCase())} ${a}</b><a href="/?mese=${succ}" aria-label="Mese successivo">›</a></span></h2>
-    <div class="cal5">${celle}</div>
-    <div class="leg5"><span><i class="s"></i>scadenze</span><span><i class="u"></i>udienze</span><span><i class="c"></i>chiusura dello studio</span></div>
+    const g = Number(t.slice(8));
+    const titolo = `${maiuscola(giornoSett(t))} ${g} ${MESI[Number(t.slice(5, 7)) - 1]}${t === oggiT ? " · oggi" : ""}`;
+    const voce = (s, conData) => `<a class="ev" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}"><i class="${s.tipo === "udienza" ? "u" : "s"}"></i>
+      <span class="ora">${conData ? `${giornoSett(s.data).slice(0, 3)} ${Number(s.data.slice(8))}` : s.tipo === "udienza" ? esc(s.ora || "—") : "scade"}</span>
+      <span><b>${esc(s.cliente)}</b><small>${esc(s.attivita)}${conData && s.ora ? ` · ore ${esc(s.ora)}` : ""}${s.diTurno ? ` · tocca a ${esc(cognome(s.diTurno.nome))}` : ""}</small></span></a>`;
+    let corpo = ev.map((s) => voce(s, false)).join("");
+    if (chiusure.has(t)) corpo += `<div class="ev"><i class="c"></i><span class="ora"></span><span><b>Studio chiuso</b><small>${esc(chiusure.get(t))}</small></span></div>`;
+    if (!corpo) {
+      const p = prossimo(t);
+      corpo = `<p class="nulla">Niente in programma.</p>${p ? `<p class="prossimo">Prossimo impegno</p>${voce(p, true)}` : ""}`;
+    }
+    return `<div class="det5" data-dettaglio="${t}"${t === scelto ? "" : " hidden"}><h3>${titolo}</h3>${corpo}</div>`;
+  }).join("");
+
+  const blocco = (v) => (d.vista === v ? "" : " hidden");
+  return `<section class="box agenda4" data-tour="agenda"><h2>${scope === "studio" ? "Agenda dello studio" : "La mia agenda"}
+    <span class="viste" role="group" aria-label="Vista dell'agenda">
+      <button type="button" data-vista="settimana" aria-pressed="${d.vista === "settimana"}">Settimana</button><button type="button" data-vista="mese" aria-pressed="${d.vista === "mese"}">Mese</button></span></h2>
+    <div data-vista-blocco="settimana"${blocco("settimana")}>
+      <div class="mese-nav"><a href="/?sett=${aggiungiGiorni(lun, -7)}" aria-label="Settimana precedente">‹</a><b>${titoloSett}</b><a href="/?sett=${aggiungiGiorni(lun, 7)}" aria-label="Settimana successiva">›</a></div>
+      ${vistaSett}</div>
+    <div data-vista-blocco="mese"${blocco("mese")}>
+      <div class="mese-nav"><a href="/?vista=mese&amp;mese=${prec}" aria-label="Mese precedente">‹</a><b>${maiuscola(MESI[m - 1])} ${a}</b><a href="/?vista=mese&amp;mese=${succ}" aria-label="Mese successivo">›</a></div>
+      <div class="cal5">${celle}</div></div>
+    <div class="leg5"><span><i class="s"></i>scadenze</span><span><i class="u"></i>udienze</span><span><i class="c"></i>chiusura</span></div>
     ${dettagli}</section>`;
 }
 
-// ── Il carico di lavoro (al posto di «Chi ha cosa») ──
+// ── Il carico di lavoro: una barra per persona (in rosso la parte scaduta) ──
+// Chi non ha incarichi nello Scadenzario non è detto che sia libero: può
+// essere impegnato in altro. Per questo non lo chiamiamo mai «disponibile».
 function caricoDiLavoro(carico) {
   const con = carico.filter((c) => c.attivita > 0), senza = carico.filter((c) => c.attivita === 0);
-  const riga = (c) => `<tr><td><a href="/scadenzario?persona=${c.persona.id}"><span class="av4">${esc(iniziali(c.persona.nome))}</span>${esc(c.persona.nome)}</a></td>
-    <td class="n">${c.attivita}</td><td class="n">${c.turno}</td><td class="n${c.scadute ? " rosso" : ""}">${c.scadute}</td>
-    <td><span class="sit ${c.scadute ? "r" : c.turno >= 5 ? "a" : c.attivita ? "v" : "g"}">${c.scadute ? "Ha scadute" : c.turno >= 5 ? "Carico alto" : c.attivita ? "In regola" : "Nessun incarico"}</span></td></tr>`;
-  return `<section class="box" data-tour="carico"><h2>Carico di lavoro <small>ordinato per criticità</small></h2>
-    <div class="scorre"><table class="carico"><thead><tr><th>Persona</th><th class="n">Attività</th><th class="n">Di turno</th><th class="n">Scadute</th><th>Situazione</th></tr></thead>
-    <tbody>${con.map(riga).join("") || `<tr><td colspan="5" class="nota">Nessuna attività aperta.</td></tr>`}</tbody></table></div>
-    ${senza.length ? `<details class="senza"><summary>Mostra anche ${senza.length === 1 ? "la persona" : `le ${senza.length} persone`} senza attività</summary>
-      <div class="scorre"><table class="carico"><tbody>${senza.map(riga).join("")}</tbody></table></div></details>` : ""}
+  const conScadute = con.filter((c) => c.scadute).length;
+  const max = Math.max(1, ...con.map((c) => c.attivita));
+  const riga = (c) => `<a class="persona4" href="/scadenzario?persona=${c.persona.id}"><span class="av4">${esc(iniziali(c.persona.nome))}</span>
+    <span class="chi"><b>${esc(c.persona.nome)}</b><small>${c.attivita} attività · ${c.turno} di turno</small></span>
+    <svg class="barra4" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="${c.attivita} attività, di cui ${c.scadute} scadute">
+      <rect class="fondo" width="100" height="8" rx="2"/><rect class="tot" width="${((c.attivita / max) * 100).toFixed(1)}" height="8" rx="2"/>${c.scadute ? `<rect class="sc" width="${((c.scadute / max) * 100).toFixed(1)}" height="8" rx="2"/>` : ""}</svg>
+    <span class="num4${c.scadute ? " rosso" : ""}">${c.scadute ? `${c.scadute} ${c.scadute === 1 ? "scaduta" : "scadute"}` : "in regola"}</span></a>`;
+  return `<section class="box" data-tour="carico"><h2>Carico di lavoro <small>${carico.length} persone</small></h2>
+    <div class="sintesi4"><span><small>Con incarichi</small><b>${con.length}</b></span><span><small>Senza incarichi</small><b>${senza.length}</b></span><span><small>Con scadenze superate</small><b class="${conScadute ? "rosso" : ""}">${conScadute}</b></span></div>
+    <div class="persone4">${con.map(riga).join("") || `<p class="nota">Nessuna attività aperta.</p>`}</div>
+    ${senza.length ? `<details class="senza"><summary>Senza incarichi nello Scadenzario: ${senza.length}</summary>
+      <p class="nota">${senza.map((c) => esc(c.persona.nome)).join(" · ")}</p></details>` : ""}
   </section>`;
 }
 
 // ── La pagina ────────────────────────────────────────────────
 function paginaDashboard(utente, d) {
   const nomeProprio = utente.nome.replace(/^(Avv\.|Dott\.(ssa)?)\s*/, "").split(" ")[0];
-  const r = (s) => riga(s, utente, { admin: d.admin });
+  const r = (s) => riga(s, utente, { admin: d.admin, puoAssegnare: d.puoInserire });
+  const g = (s) => giorniDaOggi(s.data);
   let corpo;
 
   if (d.studio) {
     // ── Dashboard dello studio ──
     const st = d.studio;
+    // Imminenti: tutto quello che cade oggi o domani (udienze comprese), sempre in cima
+    const imminenti = st.aperte.filter((s) => g(s) >= 0 && g(s) <= 1).sort(perData);
+    const scadute = [...st.scadute].sort(perPeso);
+    const gruppi = priorita([
+      { titolo: "Imminenti", colore: "blu", righe: imminenti.map(r), max: 4 },
+      { titolo: "Scadute", colore: "rosso", righe: scadute.map(r), max: 3, filtro: "scadute" },
+      { titolo: "Udienze: esito da registrare", colore: "ambra", righe: st.esito.map(r), max: 3, filtro: "esito" },
+      { titolo: "Termini da verificare", colore: "ambra", righe: st.daVerificare.map(r), max: 2, filtro: "verificare" },
+      { titolo: "Da assegnare", colore: "ambra", righe: st.daAssegnare.map(r), max: 2, filtro: "assegnare" },
+    ], "Nessuna criticità nello studio.");
     const liste = {
-      crit: { titolo: "Richiede il tuo intervento", sotto: "ordinate per urgenza", righe: st.criticita.map(r), vuoto: "Nessuna criticità nello studio." },
+      crit: { titolo: "Priorità dello studio", sotto: "imminenti, scadute, da verificare, da assegnare", html: gruppi },
       aperte: { titolo: "Attività aperte", sotto: `le più vicine per data · ${st.aperte.length} in tutto`, righe: st.aperte.map(r), vuoto: "Nessuna attività aperta.", tutte: "/scadenzario" },
-      scadute: { titolo: "Scadute", sotto: "nello studio", righe: st.scadute.map(r), vuoto: "Nessuna scadenza superata nello studio." },
+      scadute: { titolo: "Scadute", sotto: "prima i termini processuali", righe: scadute.map(r), vuoto: "Nessuna scadenza superata nello studio." },
+      esito: { titolo: "Esito da registrare", sotto: "udienze passate ancora aperte: tenuta o rinviata?", righe: st.esito.map(r), vuoto: "Tutte le udienze passate hanno un esito." },
       assegnare: { titolo: "Da assegnare", sotto: "manca chi deve fare il prossimo passo", righe: st.daAssegnare.map(r), vuoto: "Ogni attività ha chi deve fare il prossimo passo.", tutte: "/scadenzario?persona=nessuno" },
       verificare: { titolo: "Termini da verificare", sotto: "atti fuori catalogo", righe: st.daVerificare.map(r), vuoto: "Nessun termine da verificare." },
       udienze: { titolo: "Udienze in settimana", sotto: "nello studio, prossimi 7 giorni", righe: st.udienze.map(r), vuoto: "Nessuna udienza nei prossimi 7 giorni." },
     };
     corpo = `
-<h1 class="saluto4">Buongiorno, ${esc(nomeProprio)}</h1>
-<p class="sotto4">${formattaEsteso(oggi())} · Panoramica dello studio <span class="ambito">I numeri sono di tutto lo studio</span></p>
+<div class="testa4"><h1 class="saluto4">Buongiorno, ${esc(nomeProprio)}</h1>
+<p class="sotto4">${formattaEsteso(oggi())} <span class="ambito">Panoramica dello studio</span></p></div>
 <div class="kpi4" data-tour="numeri" data-gruppo="studio">
   ${scheda("aperte", "cartella", "neutro", st.aperte.length, "Attività aperte", false)}
   ${scheda("scadute", "allarme", "rosso", st.scadute.length, "Scadute", false)}
@@ -238,38 +336,49 @@ function paginaDashboard(utente, d) {
   ${scheda("udienze", "calendario", "blu", st.udienze.length, "Udienze in settimana", false)}
 </div>
 <div class="riga4">${pannelloElenchi("elenchi-studio", liste, "criticita")}
-  <div class="pila4">${azioniRapide(d.puoInserire)}${comunicazioni(d)}</div></div>
-<div class="riga4 meta">${caricoDiLavoro(st.carico)}${calendario(d.mese, st.eventi, d.chiusure, "studio")}</div>
+  <div class="pila4">${agenda(d, st.eventi, "studio")}${azioniRapide(d.puoInserire)}</div></div>
+<div class="riga4 meta">${caricoDiLavoro(st.carico)}${comunicazioni(d)}</div>
 ${d.mie.length ? `<details class="altre" data-tour="mie"><summary>Le mie attività <small>${d.mie.length} in cui ho un incarico ▾</small></summary>
   ${d.mie.slice(0, 12).map(r).join("")}</details>` : ""}`;
   } else {
     // ── Dashboard personale ──
+    // Ogni attività compare UNA volta sola, nel primo gruppo che la riguarda:
+    // scadute → esito da registrare → impegni imminenti → prossime attività.
+    // «Tocca a te» resta scritto sulla riga, non è un gruppo a parte.
     const tocca = d.mie.filter((s) => s.diTurno?.id === utente.id);
-    const scadute = d.mie.filter((s) => giorniDaOggi(s.data) < 0);
-    const settimana = d.mie.filter((s) => { const g = giorniDaOggi(s.data); return g >= 0 && g <= 7; });
+    const scadute = d.mie.filter((s) => s.tipo !== "udienza" && g(s) < 0).sort(perPeso);
+    const esito = d.mie.filter((s) => s.tipo === "udienza" && g(s) < 0).sort(perData);
+    const settimana = d.mie.filter((s) => g(s) >= 0 && g(s) <= 7);
     const udienze = settimana.filter((s) => s.tipo === "udienza");
-    const priorita = [...new Set([...scadute, ...tocca])].sort((a, b) => a.data.localeCompare(b.data));
-    const altre = d.mie.filter((s) => !priorita.includes(s));
+    const imminenti = d.mie.filter((s) => g(s) >= 0 && (g(s) <= 2 || (s.tipo === "udienza" && g(s) <= 7))).sort(perData);
+    const prossime = d.mie.filter((s) => g(s) >= 0 && !imminenti.includes(s) && (s.diTurno?.id === utente.id || g(s) <= 7)).sort(perData);
+    const mostrate = new Set([...scadute, ...esito, ...imminenti, ...prossime]);
+    const altre = d.mie.filter((s) => !mostrate.has(s));
+    const gruppi = priorita([
+      { titolo: "Scadute", colore: "rosso", righe: scadute.map(r), max: 3, filtro: "scadute" },
+      { titolo: "Udienze: esito da registrare", colore: "ambra", righe: esito.map(r), max: 3 },
+      { titolo: "Impegni imminenti", colore: "blu", righe: imminenti.map(r), max: 4 },
+      { titolo: "Prossime attività", colore: "bord", righe: prossime.map(r), max: 4 },
+    ], "Sei in pari: nessuna scadenza richiede il tuo intervento.");
     const liste = {
-      prio: { titolo: "Le tue priorità", sotto: "scadute e quelle in cui tocca a te", righe: priorita.map(r), vuoto: "Sei in pari: nessuna scadenza richiede il tuo intervento." },
+      prio: { titolo: "Le mie priorità", sotto: `${mostrate.size} ${mostrate.size === 1 ? "attività" : "attività"}`, html: gruppi },
       tocca: { titolo: "Tocca a te", sotto: "il prossimo passo è tuo", righe: tocca.map(r), vuoto: "In questo momento nessuna attività aspetta te." },
-      scadute: { titolo: "Scadute", sotto: "solo tue", righe: scadute.map(r), vuoto: "Nessuna scadenza superata. Bene così." },
+      scadute: { titolo: "Scadute", sotto: "prima i termini processuali", righe: scadute.map(r), vuoto: "Nessuna scadenza superata. Bene così." },
       settimana: { titolo: "Entro 7 giorni", sotto: "solo tue", righe: settimana.map(r), vuoto: "Niente nei prossimi 7 giorni." },
       udienze: { titolo: "Udienze in settimana", sotto: "solo tue", righe: udienze.map(r), vuoto: "Nessuna udienza nei prossimi 7 giorni." },
     };
     corpo = `
-<h1 class="saluto4">Buongiorno, ${esc(nomeProprio)}</h1>
-<p class="sotto4">${formattaEsteso(oggi())} · La tua giornata <span class="ambito">I numeri sono solo tuoi</span></p>
+<div class="testa4"><h1 class="saluto4">Buongiorno, ${esc(nomeProprio)}</h1>
+<p class="sotto4">${formattaEsteso(oggi())} <span class="ambito">Attività personali</span></p></div>
 <div class="kpi4" data-tour="numeri" data-gruppo="mie">
   ${scheda("tocca", "tocca", "bord", tocca.length, "Tocca a te", false)}
   ${scheda("scadute", "allarme", "rosso", scadute.length, "Scadute", false)}
   ${scheda("settimana", "orologio", "ambra", settimana.length, "Entro 7 giorni", false)}
   ${scheda("udienze", "calendario", "blu", udienze.length, "Udienze in settimana", false)}
 </div>
-<div class="riga4">${pannelloElenchi("elenchi-mie", liste, "tocca")}<div class="pila4">${azioniRapide(d.puoInserire)}</div></div>
-<div class="riga4 meta">${calendario(d.mese, d.mie, d.chiusure, "mie")}${comunicazioni(d)}</div>
-<details class="altre" data-tour="altre"><summary>Le altre mie scadenze <small>${altre.length} in attesa di altri ▾</small></summary>
-  ${altre.length ? altre.map(r).join("") : `<p class="nota">Nessuna.</p>`}</details>`;
+<div class="riga4">${pannelloElenchi("elenchi-mie", liste, "tocca")}<div class="pila4">${agenda(d, d.mie, "mie")}${azioniRapide(d.puoInserire)}</div></div>
+<div class="riga4 meta"><details class="altre box" data-tour="altre"${altre.length ? " open" : ""}><summary>Altre mie scadenze <small>${altre.length} in attesa di altri ▾</small></summary>
+  ${altre.length ? altre.map(r).join("") : `<p class="nota">Nessuna.</p>`}</details>${comunicazioni(d)}</div>`;
   }
 
   return layout({
