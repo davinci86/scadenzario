@@ -9,7 +9,7 @@ const { esc, layout } = require("./html");
 const { TIPI, statiDi, eChiuso } = require("../dominio/stati");
 const { formatta, formattaMomento } = require("../dominio/date");
 const { puoModificare, puoLavorare, eAdmin } = require("../auth/regole");
-const { mancano, campione } = require("./scadenze-comuni");
+const { mancano, campione, fasi } = require("./scadenze-comuni");
 const { aiuto } = require("./aiuti");
 const { COMPITI } = require("../dominio/incarichi");
 
@@ -70,6 +70,7 @@ function contenutoScadenza(utente, s, { atto, rinvio, storico, utenti, errore })
   const blocoSquadra = `
 <section class="pannello">
   <h2>Chi se ne occupa ${aiuto("incarichiScheda")}</h2>
+  ${fasi(s) ? `<p class="fasi-scheda">${fasi(s)}<span class="tenue">R Redazione · C Correzione · D Deposito — passa il mouse su un quadratino per il dettaglio</span></p>` : ""}
   ${daAssegnare ? `<p class="avviso"><b>Manca chi deve fare il prossimo passo</b> (${COMPITI[s.turno].nome.toLowerCase()}). Finché non lo assegni, i promemoria arrivano anche ad Admin ed Editor.</p>` : ""}
   <ul class="squadra incarichi-scheda">${Object.entries(s.incarichi).map(rigaIncarico).join("")}</ul>
 </section>`;

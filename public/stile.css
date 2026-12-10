@@ -673,10 +673,6 @@ td.diverso { background: var(--ambra-tenue); font-weight: 700; }
 .az-gruppo { display: inline-flex; gap: 6px; }
 .az-gruppo form { margin: 0; }
 button.az { font: 600 13px var(--font-interfaccia); cursor: pointer; }
-.flusso { display: inline-flex; gap: 3px; align-items: center; font-size: 11px; color: var(--tenue); margin-left: 4px; }
-.flusso span { height: 6px; width: 26px; border-radius: 3px; background: var(--linea); }
-.flusso span.f { background: var(--verde); } .flusso span.c { background: var(--accento); }
-.flusso em { font-style: normal; margin-left: 6px; }
 .tutte { display: inline-block; margin-top: 6px; font: 600 13px var(--font-interfaccia); color: var(--accento); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
 .vuoto4 { padding: 14px 0 6px; color: var(--tenue); font-size: 14px; display: flex; gap: 10px; align-items: center; }
 .vuoto4 b { color: var(--verde); }
@@ -862,9 +858,6 @@ table.st-tab td.chi a:hover { text-decoration: underline; }
 .st-passo small { color: var(--tenue); font-size: 12px; }
 
 /* ── Terza revisione ── */
-.leg-flusso { font-size: 11.5px; color: var(--tenue); margin: 0 0 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.leg-flusso .flusso { margin: 0 2px 0 6px; }
-.leg-flusso .flusso:first-child { margin-left: 0; }
 .com.pers { border-left: 3px solid var(--accento); padding-left: 10px; }
 .com.auto > span > a { font-weight: 500; }
 .com.auto small { color: var(--tenue); }
@@ -943,3 +936,28 @@ details.gruppo + details.gruppo { margin-top: 6px; border-top: 1px solid var(--l
 .turno4.attesa { color: var(--ambra); font-weight: 500; }
 details.gruppo > summary .nome-gruppo { display: flex; flex-direction: column; gap: 1px; }
 details.gruppo > summary .nome-gruppo small { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--tenue); font-size: 11.5px; }
+
+/* ══ LE FASI R · C · D ══════════════════════════════════════
+   Il colore dice solo lo stato della fase; il motivo di un problema è
+   sempre scritto accanto. Verde completata, blu attuale, grigio in attesa,
+   rosso attuale e scaduta, ambra (bordo) senza incaricato. */
+.fasi { display: inline-flex; gap: 4px; vertical-align: middle; }
+.fase { box-sizing: border-box; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+  font: 700 13px/1 var(--font-interfaccia); font-style: normal; color: #fff; flex: none; }
+.fase.completata { background: var(--verde); }
+.fase.attuale { background: var(--blu); }
+.fase.attesa { background: var(--chip); border: 1.5px solid var(--linea); color: var(--tenue); }
+.fase.scaduta { background: var(--rosso); }
+.fase.non-assegnata { background: var(--ambra-tenue); border: 1.5px solid var(--ambra); color: var(--ambra); }
+:root[data-tema="scuro"] .fase.completata, :root[data-tema="scuro"] .fase.attuale, :root[data-tema="scuro"] .fase.scaduta { color: #16181c; }
+.crit .det .fasi { margin-right: 4px; }
+.legenda-fasi { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 12px; color: var(--tenue); margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--linea); }
+.legenda-fasi b { color: var(--testo); font-weight: 600; margin-right: 6px; }
+.legenda-fasi .voci { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
+.legenda-fasi .voci > span { display: inline-flex; align-items: center; gap: 5px; }
+.legenda-fasi .fase { width: 18px; height: 18px; font-size: 10px; border-radius: 4px; }
+.etic.ass { background: var(--ambra-tenue); border: 0; }
+.fasi-scheda { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; font-size: 12.5px; }
+.fasi-riga { margin-top: 4px; }
+.fasi-riga .fase { width: 22px; height: 22px; font-size: 11px; border-radius: 5px; }
+.fasi-riga .fasi { gap: 3px; }

@@ -8,7 +8,7 @@ const { esc, layout } = require("./html");
 const { TIPI, STATI, coloreDi, tuttiGliStati } = require("../dominio/stati");
 const { formatta, formattaEsteso, oggi } = require("../dominio/date");
 const { puoModificare } = require("../auth/regole");
-const { mancano, squadraBreve, campione } = require("./scadenze-comuni");
+const { mancano, squadraBreve, campione, fasi, LEGENDA_FASI } = require("./scadenze-comuni");
 
 const opzione = (valore, testo, scelto) =>
   `<option value="${esc(valore)}"${String(valore) === String(scelto) ? " selected" : ""}>${esc(testo)}</option>`;
@@ -38,7 +38,7 @@ function paginaScadenzario(utente, righe, filtri, utenti) {
         <td>${formatta(s.data)}${s.correzione_manuale ? ` <span title="Data corretta a mano">✎</span>` : ""}${s.ora ? `<br>ore ${esc(s.ora)}` : ""}${s.da_verificare ? `<br><span class="etichetta attenzione">da verificare</span>` : ""}</td>
         <td class="interfaccia">${mancano(s)}</td>
         <td>${squadraBreve(s)}</td>
-        <td>${esc(s.stato)}</td>
+        <td>${esc(s.stato)}${fasi(s) ? `<div class="fasi-riga">${fasi(s)}</div>` : ""}</td>
       </tr>`).join("")
     : `<tr><td colspan="8" class="vuota">Nessuna riga corrisponde ai filtri.</td></tr>`;
 
@@ -47,7 +47,7 @@ function paginaScadenzario(utente, righe, filtri, utenti) {
     utente,
     attiva: "scadenzario",
     script: ["nuova-scadenza.js", "pannelli.js"],
-    contenuto: `${strumenti}${legenda}
+    contenuto: `${strumenti}${legenda}${LEGENDA_FASI}
 <div class="foglio-contenitore" data-aggiornabile>
   <div class="foglio">
     <div class="intestazione"><h2>SCADENZARIO</h2><div>aggiornato a ${formattaEsteso(oggi()).toLowerCase()}</div></div>

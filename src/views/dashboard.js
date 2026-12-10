@@ -14,7 +14,7 @@
 const { esc, layout } = require("./html");
 const { formattaEsteso, giorniDaOggi, oggi, aggiungiGiorni } = require("../dominio/date");
 const { COMPITI, compitiDi } = require("../dominio/incarichi");
-const { campione } = require("./scadenze-comuni");
+const { campione, fasi, nonAssegnate, LEGENDA_FASI } = require("./scadenze-comuni");
 const { segnapostoTutorial } = require("./tutorial");
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -50,13 +50,13 @@ function urgenza(s) {
   return "";
 }
 const stato = (s) => `<span class="etic stato">${campione(s.stato)}${esc(s.stato)}</span>`;
+// Chi manca, scritto per esteso (anche per le fasi future): «Deposito non assegnato»
 function assegnazione(s) {
-  const mancano = compitiDi(s.tipo).filter((c) => !s.incarichi[c]?.attivo).map((c) => COMPITI[c].nome.toLowerCase());
-  if (!s.turno || s.diTurno?.attivo) return "";
-  if (mancano.length === compitiDi(s.tipo).length) return `<span class="etic ass">Nessun incarico</span>`;
-  const elenco = mancano.length > 1 ? `${mancano.slice(0, -1).join(", ")} e ${mancano.at(-1)}` : mancano[0];
-  return `<span class="etic ass">${mancano.length > 1 ? "Mancano" : "Manca"} ${elenco}</span>`;
+  const testo = nonAssegnate(s);
+  return testo ? `<span class="etic ass">${testo}</span>` : "";
 }
+// Serve al colore della riga e al pulsante «Assegna»: manca chi deve fare il prossimo passo
+const manca = (s) => !!s.turno && !s.diTurno?.attivo;
 const verifica = (s) => (s.da_verificare ? `<span class="etic att">Termine da verificare</span>` : "");
 
 // La riga sotto il titolo: quando, e chi deve fare il prossimo passo
@@ -71,9 +71,7 @@ function dettaglio(s, utente) {
 // Di chi è il turno, su una riga a parte: «Tocca a te» si vede a colpo d'occhio,
 // distinto dalle pratiche in cui si è solo coinvolti.
 const FASE_NOME = { redattore: "Redazione", correttore: "Correzione", deposito: "Deposito", udienza: "Udienza" };
-const DELLA = { redattore: "della redazione", correttore: "della correzione", deposito: "del deposito", udienza: "dell'udienza" };
 const ICONA_PERSONA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
-const ICONA_ATTESA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 function turno(s, utente) {
   if (!s.turno) return "";
   if (s.diTurno?.attivo) {
@@ -81,19 +79,7 @@ function turno(s, utente) {
       ? `<div class="turno4 mio">${ICONA_PERSONA}Tocca a te · ${FASE_NOME[s.turno]}</div>`
       : `<div class="turno4">${ICONA_PERSONA}Tocca a ${esc(cognome(s.diTurno.nome))} · ${FASE_NOME[s.turno]}</div>`;
   }
-  return `<div class="turno4 attesa">${ICONA_ATTESA}In attesa di assegnazione ${DELLA[s.turno]}</div>`;
-}
-
-// L'avanzamento redazione → correzione → deposito
-const PASSO = { "Da iniziare": 0, "In elaborazione": 0, "Da correggere": 1, "Da depositare": 2 };
-function avanzamento(s, utente) {
-  if (s.tipo === "udienza" || PASSO[s.stato] === undefined) return "";
-  const n = PASSO[s.stato];
-  const NOMI = ["Redazione", "Correzione", "Deposito"];
-  const tratti = [0, 1, 2].map((i) => `<span class="${i < n ? "f" : i === n ? "c" : ""}" title="${NOMI[i]}: ${i < n ? "fatta" : i === n ? "in corso" : "in attesa"}"></span>`).join("");
-  // Solo la barretta: chi è di turno è già scritto nella riga
-  const fase = ["redazione", "correzione", "deposito"][n];
-  return `<span class="flusso" role="img" aria-label="A che punto è: ${fase}" title="A che punto è: ${fase}">${tratti}</span>`;
+  return ""; // manca la persona: lo dice già l'etichetta «… non assegnato»
 }
 
 // Una riga dell'elenco, compatta: titolo, poi etichette e dettagli sulla stessa riga.
@@ -102,14 +88,14 @@ function avanzamento(s, utente) {
 function riga(s, utente, { admin = false, puoAssegnare = false } = {}) {
   const g = giorniDaOggi(s.data);
   const esito = s.tipo === "udienza" && g < 0;
-  const colore = esito ? "att" : g <= 0 ? "" : s.tipo === "udienza" ? "blu" : g <= 7 || s.da_verificare || assegnazione(s) ? "att" : "quieta";
+  const colore = esito ? "att" : g <= 0 ? "" : s.tipo === "udienza" ? "blu" : g <= 7 || s.da_verificare || manca(s) ? "att" : "quieta";
   // Il bordeaux pieno è riservato alle azioni da fare (Assegna, Verifica, l'esito di un'udienza);
   // «Apri» resta un pulsante leggero.
   let azioni;
   if (esito && (puoAssegnare || s.squadra.some((p) => p.id === utente.id))) {
     azioni = `<span class="az-gruppo"><form method="post" action="/scadenze/${s.id}/stato" data-rapido><input type="hidden" name="stato" value="Tenuta"><button class="az piena" title="L'udienza si è tenuta">Tenuta</button></form>
       <a class="az" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}" title="Apri la scheda e indica la nuova data">Rinviata</a></span>`;
-  } else if (assegnazione(s) && puoAssegnare) {
+  } else if (manca(s) && puoAssegnare) {
     azioni = `<a class="az piena" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">Assegna</a>`;
   } else if (s.da_verificare && admin) {
     azioni = `<a class="az piena" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">Verifica</a>`;
@@ -118,7 +104,7 @@ function riga(s, utente, { admin = false, puoAssegnare = false } = {}) {
   }
   return `<div class="crit ${colore}"><span class="barretta"></span>
     <div><a class="tit" href="/scadenze/${s.id}" target="_blank" data-scadenza="${s.id}">${esc(s.cliente)} · ${esc(s.attivita)}</a>
-      <div class="det">${urgenza(s)}${stato(s)}${assegnazione(s)}${verifica(s)}<span class="testo-det">${dettaglio(s, utente)}</span>${avanzamento(s, utente)}</div>${turno(s, utente)}</div>
+      <div class="det">${fasi(s)}${urgenza(s)}${assegnazione(s)}${verifica(s)}${stato(s)}<span class="testo-det">${dettaglio(s, utente)}</span></div>${turno(s, utente)}</div>
     ${azioni}</div>`;
 }
 
@@ -132,7 +118,6 @@ const perData = (a, b) => a.data.localeCompare(b.data) || (a.ora ?? "").localeCo
 // Le priorità divise per gruppi: ogni gruppo mostra le prime righe e
 // «Vedi tutte» apre l'elenco completo (lo stesso della scheda in alto).
 // gruppi: [{ chiave, titolo, colore, righe (html), max, filtro }]
-const LEGENDA_FLUSSO = `<p class="leg-flusso"><span class="flusso"><span class="f"></span></span>fatto <span class="flusso"><span class="c"></span></span>in corso <span class="flusso"><span></span></span>in attesa · i tre trattini sono redazione, correzione e deposito</p>`;
 // I gruppi sono comprimibili (si apre e si chiude cliccando il titolo): aperti all'inizio
 // i primi due che hanno qualcosa. Ogni attività compare UNA volta sola, nel primo
 // gruppo che la riguarda. Il numero del gruppo è quello VERO (uguale alla scheda in alto);
@@ -146,7 +131,7 @@ function priorita(gruppi, vuoto) {
     return { ...g, proprie, sopra: g.elenco.length - proprie.length };
   }).filter((g) => g.proprie.length);
   if (!pieni.length) return `<div class="vuoto4"><b>✓</b>${vuoto}</div>`;
-  return LEGENDA_FLUSSO + pieni.map((g, i) => `<details class="gruppo ${g.colore}"${i < 2 ? " open" : ""}>
+  return LEGENDA_FASI + pieni.map((g, i) => `<details class="gruppo ${g.colore}"${i < 2 ? " open" : ""}>
     <summary><span class="nome-gruppo">${g.titolo}${g.sopra ? `<small>${g.sopra} già ${g.sopra === 1 ? "inclusa" : "incluse"} in altre categorie</small>` : ""}</span><span class="conta-gruppo">${g.elenco.length}</span></summary>
     ${g.proprie.slice(0, g.max).map(g.r).join("")}
     ${(g.proprie.length > g.max || g.sopra) && g.filtro ? `<button type="button" class="tutte" data-filtro="${g.filtro}">Vedi tutte (${g.elenco.length}) ›</button>` : g.proprie.length > g.max ? `<p class="altre-n">e altre ${g.proprie.length - g.max}</p>` : ""}</details>`).join("");

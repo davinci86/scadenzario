@@ -17,7 +17,17 @@ Un'udienza passata non è una scadenza mancata: probabilmente si è tenuta e nes
 
 Tra le scadute vengono prima i termini processuali, poi gli adempimenti (es. un sollecito). Ogni attività compare **una volta sola**, nel primo gruppo che la riguarda. Il numero accanto a ogni gruppo è quello vero, uguale alla scheda in alto; se alcune sono già mostrate in un gruppo precedente, sotto il titolo c'è scritto, ad esempio, «6 già incluse in altre categorie». Ogni gruppo mostra poche righe; «Vedi tutte» apre l'elenco completo. I gruppi si **aprono e chiudono** cliccando il titolo: all'inizio sono aperti i primi due.
 
-Ogni riga mostra separati **urgenza** (es. «Scaduta da 2 giorni»), **stato** e, se manca, l'**assegnazione**. L'ultima riga dice di chi è il turno: **«Tocca a te · Redazione»** in bordeaux quando il prossimo passo è tuo, «Tocca a Rossi · Correzione» quando è di un collega, «In attesa di assegnazione del deposito» quando manca la persona. La barretta indica a che punto è il lavoro: redazione, correzione, deposito. Il pulsante pieno (bordeaux) indica un'azione da fare: «Assegna» (solo per chi può cambiare gli incarichi), «Verifica», «Tenuta». «Apri» è il pulsante leggero.
+Ogni riga mostra prima i **quadratini delle fasi**, poi le etichette: **urgenza** (es. «Scaduta da 2 giorni»), chi **manca** (es. «Deposito non assegnato»), **stato**. L'ultima riga dice di chi è il turno: **«Tocca a te · Redazione»** in bordeaux quando il prossimo passo è tuo, «Tocca a Rossi · Correzione» quando è di un collega. Il pulsante pieno (bordeaux) indica un'azione da fare: «Assegna» (solo per chi può cambiare gli incarichi), «Verifica», «Tenuta». «Apri» è il pulsante leggero.
+
+# I quadratini delle fasi
+Ogni pratica ha tre quadratini, sempre nello stesso ordine: **R** Redazione, **C** Correzione, **D** Deposito. Il colore dice lo stato di quella fase:
+- **verde**: completata;
+- **blu**: attuale, è il prossimo passo da fare;
+- **grigio**: in attesa, deve ancora arrivare;
+- **rosso**: attuale e oltre il termine della pratica;
+- **ambra** (bordo): nessuno è incaricato di quella fase.
+
+Se una fase è insieme scaduta e senza incaricato, è rossa, e accanto c'è scritto chi manca. Passando il mouse su un quadratino compare il dettaglio, con il nome della persona. Le udienze non hanno quadratini: hanno una fase sola. Gli stessi quadratini ci sono nello Scadenzario (colonna «Stato») e nella scheda della pratica.
 
 # A destra: agenda e azioni rapide
 - **Agenda**: parte dalla settimana; con «Mese» vedi tutto il mese. Rosso le scadenze, blu le udienze, grigio la chiusura dello studio. Su ogni giorno c'è il numero di impegni. Clicca un giorno per vedere cosa c'è; se è libero, compare il **prossimo impegno**.

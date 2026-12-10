@@ -26,3 +26,6 @@ Le iniziali dicono l'incarico: **R** redattore, **C** correttore, **D** deposito
 
 # La colonna «Mancano»
 Dice quanti giorni restano: in rosso le scadute, in arancione quelle vicine.
+
+# I quadratini R · C · D
+Nella colonna «Stato», sotto il nome dello stato, ci sono i quadratini delle tre fasi (Redazione, Correzione, Deposito): verde completata, blu attuale, grigio in attesa, rosso attuale e scaduta, ambra senza incaricato. La legenda è sopra la tabella; il significato completo è nella pagina «La dashboard».

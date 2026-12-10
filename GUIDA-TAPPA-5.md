@@ -583,3 +583,12 @@ test/dati-campione.test.js
   (scheda della pratica), **In attesa di altri** (al posto di «Altre mie scadenze»).
 - Tempo del passaggio (deciso): statistiche dello studio dall'inizio della fase (`giorniFase`);
   statistiche di una persona da max(inizio della fase, ultima assegnazione di quel compito) (`giorni`).
+
+## Le fasi R · C · D (al posto dei trattini)
+
+`fasi(s)`, `nonAssegnate(s)` e `LEGENDA_FASI` in `src/views/scadenze-comuni.js`, usati da dashboard,
+Scadenzario (colonna Stato) e scheda. Il colore dice solo lo stato della fase; il motivo è scritto accanto.
+Precedenza: completata (verde) > attuale oltre il termine (rosso) > senza incaricato (ambra, bordo) >
+attuale (blu) > in attesa (grigio). Udienze senza quadratini. Riquadri 28 × 28, raggio 6, distanza 4,
+lettera 13/700 (22 px nella tabella dello Scadenzario). Etichetta «Deposito non assegnato» anche per le
+fasi future; «Assegna» e il colore della riga restano legati alla fase attuale. Test: `test/fasi.test.js`.
