@@ -25,6 +25,7 @@ const { inTransazione, aggiungiStorico } = require("./scadenze");
 const { notifica } = require("./notifiche");
 const { registra } = require("./registro");
 const { leggiLista } = require("../servizi/impostazioni");
+const { COMPITI, COMPITI_ATTO } = require("../dominio/incarichi");
 
 const MOTIVI = {
   normativa: { nome: "Modifica normativa", spiega: "Una legge o una riforma ha cambiato il termine." },
@@ -42,7 +43,9 @@ function elencoCatalogo(db) {
   const aperte = db.prepare(
     `SELECT COUNT(*) AS n FROM scadenze WHERE atto_id = ? AND stato NOT IN (${CHIUSI.map(() => "?").join(", ")})`
   );
-  return db.prepare("SELECT * FROM atti ORDER BY materia, nome").all().map((a) => ({
+  return db.prepare(`SELECT a.*, r.nome AS redattore_nome, c.nome AS correttore_nome, d.nome AS deposito_nome FROM atti a
+    LEFT JOIN utenti r ON r.id = a.redattore_id LEFT JOIN utenti c ON c.id = a.correttore_id LEFT JOIN utenti d ON d.id = a.deposito_id
+    ORDER BY a.materia, a.nome`).all().map((a) => ({
     ...a,
     regolaTesto: regolaAParole(aRegola(a)),
     aperte: aperte.get(a.id, ...CHIUSI).n,
@@ -124,6 +127,29 @@ function aggiornaDatiAtto(db, atto, dati, autore) {
     aggiungiVersione(db, atto.id, autore, { motivo: "interna", testo: `Aggiornati: ${cambi.join(", ")}`, dopo: regolaAParole(aRegola(atto)) });
     registra(db, autore, "Catalogo", `Atto «${dati.nome}»: ${cambi.join(", ")}`);
   });
+  return cambi;
+}
+
+// ── Chi se ne occupa: le persone decise per l'atto ──────────
+// Redattore, correttore e deposito si assegnano da soli alle scadenze
+// NUOVE di questo atto. Quelle già inserite non cambiano.
+// Restituisce cosa è cambiato (per il messaggio), come aggiornaDatiAtto.
+function salvaIncarichiAtto(db, atto, corpo, autore, { nuovo = false } = {}) {
+  const attivi = new Map(db.prepare("SELECT id, nome FROM utenti WHERE attivo = 1").all().map((u) => [u.id, u.nome]));
+  const nomeDi = (id) => (id ? db.prepare("SELECT nome FROM utenti WHERE id = ?").get(id)?.nome ?? "?" : "nessuno");
+  const cambi = [];
+  for (const c of COMPITI_ATTO) {
+    const scelto = Number(corpo?.[`incarico_${c}`]);
+    const nuovoId = attivi.has(scelto) ? scelto : null;
+    const prima = atto[`${c}_id`] ?? null;
+    if (nuovoId === prima) continue;
+    db.prepare(`UPDATE atti SET ${c}_id = ? WHERE id = ?`).run(nuovoId, atto.id);
+    cambi.push(`${COMPITI[c].nome.toLowerCase()}: ${nuovo ? "" : `${nomeDi(prima)} → `}${nomeDi(nuovoId)}`);
+  }
+  if (cambi.length) {
+    aggiungiVersione(db, atto.id, autore, { motivo: "interna", testo: `Chi se ne occupa · ${cambi.join(", ")}`, dopo: regolaAParole(aRegola(atto)) });
+    registra(db, autore, "Catalogo", `Atto «${atto.nome}», chi se ne occupa: ${cambi.join(", ")}`);
+  }
   return cambi;
 }
 
@@ -222,6 +248,7 @@ const scadenzeInChiusura = (db) => db.prepare(
 ).all(...CHIUSI);
 
 module.exports = {
+  salvaIncarichiAtto,
   MOTIVI, MODI, elencoCatalogo, versioniAtto, materie, controllaAtto, regolaCambia, creaAtto, aggiornaDatiAtto,
   scadenzeInteressate, inclusa, controllaCambio, applicaCambio,
   aggiungiChiusura, togliChiusura, elencoChiusure, scadenzeInChiusura,

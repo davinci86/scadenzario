@@ -9,16 +9,13 @@
 //   attiva  → invio normale
 //
 // La password della casella è salvata CIFRATA nel database. La chiave
-// sta in un file a parte (chiave-posta.key, accanto al database e fuori
-// da Git): chi ha solo il database o un backup non può leggerla.
+// sta in un file a parte (dati/chiave.key, fuori da Git e dai backup):
+// chi ha solo il database o un backup non può leggerla.
 // La password non viene mai mostrata di nuovo: si può solo sostituire.
 //
 // Se la pagina non è mai stata salvata, valgono le vecchie variabili
 // d'ambiente SMTP_HOST, SMTP_PORT… (vedi src/config.js).
 // ─────────────────────────────────────────────────────────────
-const fs = require("node:fs");
-const path = require("node:path");
-const crypto = require("node:crypto");
 const config = require("../config");
 const { registra } = require("../db/registro");
 
@@ -30,34 +27,8 @@ const MODALITA = {
 const SICUREZZA = { starttls: "STARTTLS (di solito porta 587)", ssl: "SSL/TLS (di solito porta 465)", nessuna: "Nessuna (sconsigliato)" };
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
-// ── La chiave per cifrare la password ──
-const fileChiave = () => process.env.CHIAVE_POSTA || path.join(path.dirname(config.percorsoDb), "chiave-posta.key");
-function chiave() {
-  const file = fileChiave();
-  if (!fs.existsSync(file)) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, crypto.randomBytes(32).toString("base64"), { mode: 0o600 });
-  }
-  return Buffer.from(fs.readFileSync(file, "utf8").trim(), "base64");
-}
-function cifra(testo) {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv("aes-256-gcm", chiave(), iv);
-  const dati = Buffer.concat([c.update(String(testo), "utf8"), c.final()]);
-  return ["v1", iv.toString("base64"), c.getAuthTag().toString("base64"), dati.toString("base64")].join(":");
-}
-// Restituisce la password, oppure null se non si riesce a leggerla (chiave diversa o mancante)
-function decifra(cifrato) {
-  if (!cifrato) return "";
-  try {
-    const [, iv, tag, dati] = cifrato.split(":");
-    const d = crypto.createDecipheriv("aes-256-gcm", chiave(), Buffer.from(iv, "base64"));
-    d.setAuthTag(Buffer.from(tag, "base64"));
-    return Buffer.concat([d.update(Buffer.from(dati, "base64")), d.final()]).toString("utf8");
-  } catch {
-    return null;
-  }
-}
+// La cifratura (stessa chiave per tutta l'app) è in src/servizi/cifratura.js
+const { cifra, decifra } = require("./cifratura");
 
 // ── Leggere e salvare ──
 const riga = (db) => db.prepare("SELECT * FROM impostazioni_posta WHERE id = 1").get();

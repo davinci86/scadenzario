@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────
 // ROTTE DELLE IMPOSTAZIONI (solo Admin)
-//   GET  /admin/impostazioni                    catalogo (?scheda=festivita | valori | posta)
+//   GET  /admin/impostazioni                    catalogo (?scheda=festivita | valori | sicurezza | posta)
 //   GET  /admin/impostazioni/atti/nuovo         modulo per un nuovo atto
 //   POST /admin/impostazioni/atti               crea l'atto
 //   GET  /admin/impostazioni/atti/:id           modulo di un atto
@@ -10,6 +10,7 @@
 //   POST /admin/impostazioni/chiusure           aggiunge una chiusura
 //   POST /admin/impostazioni/chiusure/togli     toglie una chiusura
 //   POST /admin/impostazioni/valori             valori predefiniti
+//   POST /admin/impostazioni/sicurezza          cambio periodico della password
 //   POST /admin/impostazioni/posta              posta in uscita (server, modalità)
 //   POST /admin/impostazioni/posta/prova        manda subito un'email di prova
 //   POST /admin/impostazioni/posta/coda/svuota  toglie dalla coda le email in attesa
@@ -20,7 +21,7 @@ const C = require("../db/catalogo");
 const { trovaAtto, aRegola, chiusure } = require("../db/atti");
 const { regolaAParole, calcolaTermine, FESTE_FISSE, pasqua } = require("../dominio/termini");
 const D = require("../dominio/date");
-const { leggiImpostazioni, salvaImpostazioni } = require("../servizi/impostazioni");
+const { leggiImpostazioni, salvaImpostazioni, salvaSicurezza } = require("../servizi/impostazioni");
 const { faiBackup } = require("../servizi/backup");
 const P = require("../servizi/posta");
 const { richiediRuolo } = require("../auth/permessi");
@@ -48,8 +49,9 @@ function rotteImpostazioni(db) {
       return res.send(V.paginaFestivita(req.utente, { chiusure: C.elencoChiusure(db), inChiusura: C.scadenzeInChiusura(db), feste, ...messaggi(req) }));
     }
     if (req.query.scheda === "categorie") {
-      return res.send(V.paginaCategorie(req.utente, { categorie: Cat.elencoCategorie(db), persone: utentiAttivi(db), ...messaggi(req) }));
+      return res.send(V.paginaCategorie(req.utente, { categorie: Cat.elencoCategorie(db), ...messaggi(req) }));
     }
+    if (req.query.scheda === "sicurezza") return res.send(V.paginaSicurezza(req.utente, { imp: leggiImpostazioni(db), ...messaggi(req) }));
     if (req.query.scheda === "posta") return res.send(V.paginaPosta(req.utente, { posta: P.leggiPosta(db), coda: P.statoCoda(db), ...messaggi(req) }));
     if (req.query.scheda === "valori") return res.send(V.paginaValori(req.utente, { imp: leggiImpostazioni(db), ...messaggi(req) }));
     res.send(V.paginaCatalogo(req.utente, { atti: C.elencoCatalogo(db), ...messaggi(req) }));
@@ -57,21 +59,22 @@ function rotteImpostazioni(db) {
 
   // ── Atti ──
   router.get("/admin/impostazioni/atti/nuovo", soloAdmin, (req, res) => {
-    res.send(V.paginaAtto(req.utente, null, { materie: Cat.categorie(db) }));
+    res.send(V.paginaAtto(req.utente, null, { materie: Cat.categorie(db), persone: utentiAttivi(db) }));
   });
   router.post("/admin/impostazioni/atti", soloAdmin, (req, res) => {
     const { dati, errori } = C.controllaAtto(req.body);
     if (dati.materia && !Cat.trova(db, dati.materia)) errori.push("Scegli una categoria dell'elenco.");
     else if (dati.materia) dati.materia = Cat.trova(db, dati.materia);
-    if (errori.length) return res.status(400).send(V.paginaAtto(req.utente, null, { valori: req.body, errori, materie: Cat.categorie(db) }));
-    C.creaAtto(db, dati, req.utente.id);
+    if (errori.length) return res.status(400).send(V.paginaAtto(req.utente, null, { valori: req.body, errori, materie: Cat.categorie(db), persone: utentiAttivi(db) }));
+    const nuovoId = C.creaAtto(db, dati, req.utente.id);
+    C.salvaIncarichiAtto(db, C.elencoCatalogo(db).find((x) => x.id === nuovoId), req.body, req.utente.id, { nuovo: true });
     vai(res, "/admin/impostazioni", "fatto", `Atto «${dati.nome}» creato: è già disponibile nell'inserimento delle scadenze.`);
   });
 
   router.get("/admin/impostazioni/atti/:id", soloAdmin, (req, res) => {
     const a = atto(req.params.id);
     if (!a) return vai(res, "/admin/impostazioni", "errore", "Atto non trovato.");
-    res.send(V.paginaAtto(req.utente, a, { materie: Cat.categorie(db) }));
+    res.send(V.paginaAtto(req.utente, a, { materie: Cat.categorie(db), persone: utentiAttivi(db) }));
   });
   router.post("/admin/impostazioni/atti/:id", soloAdmin, (req, res) => {
     const a = atto(req.params.id);
@@ -79,8 +82,9 @@ function rotteImpostazioni(db) {
     const { dati, errori } = C.controllaAtto(req.body);
     if (dati.materia && !Cat.trova(db, dati.materia)) errori.push("Scegli una categoria dell'elenco.");
     else if (dati.materia) dati.materia = Cat.trova(db, dati.materia);
-    if (errori.length) return res.status(400).send(V.paginaAtto(req.utente, a, { valori: req.body, errori, materie: Cat.categorie(db) }));
+    if (errori.length) return res.status(400).send(V.paginaAtto(req.utente, a, { valori: req.body, errori, materie: Cat.categorie(db), persone: utentiAttivi(db) }));
     const cambi = C.aggiornaDatiAtto(db, a, dati, req.utente.id);
+    cambi.push(...C.salvaIncarichiAtto(db, a, req.body, req.utente.id));
     if (C.regolaCambia(a, dati)) {
       // La regola cambia: prima di applicarla serve sapere perché e da quando
       const q = new URLSearchParams({ evento: dati.evento, direzione: dati.direzione, giorni: dati.giorni,
@@ -143,19 +147,14 @@ function rotteImpostazioni(db) {
     });
   });
 
-  // ── Categorie e squadre ──
-  router.post("/admin/impostazioni/categorie", soloAdmin, (req, res) => {
-    const materia = String(req.body?.materia ?? "");
-    const errore = Cat.salvaSquadraCategoria(db, materia, req.body, req.utente.id);
-    vai(res, "/admin/impostazioni?scheda=categorie", errore ? "errore" : "fatto", errore || `Squadra della categoria «${materia}» salvata: vale per le nuove scadenze.`);
-  });
+  // ── Categorie ──
   router.post("/admin/impostazioni/categorie/nuova", soloAdmin, (req, res) => {
     const errore = Cat.creaCategoria(db, req.body?.nome, req.utente.id);
-    vai(res, "/admin/impostazioni?scheda=categorie", errore ? "errore" : "fatto", errore || "Categoria creata: ora puoi darle una squadra.");
+    vai(res, "/admin/impostazioni?scheda=categorie", errore ? "errore" : "fatto", errore || "Categoria creata: ora puoi usarla negli atti del catalogo.");
   });
   router.post("/admin/impostazioni/categorie/rinomina", soloAdmin, (req, res) => {
     const errore = Cat.rinominaCategoria(db, req.body?.nome, req.body?.nuovo, req.utente.id);
-    vai(res, "/admin/impostazioni?scheda=categorie", errore ? "errore" : "fatto", errore || "Categoria rinominata in atti, scadenze e squadra.");
+    vai(res, "/admin/impostazioni?scheda=categorie", errore ? "errore" : "fatto", errore || "Categoria rinominata in atti e scadenze.");
   });
   // Eliminare: prima la pagina di conferma, con la scelta della destinazione
   const paginaElimina = (req, nome, errori = []) => V.paginaEliminaCategoria(req.utente, nome, {
@@ -173,12 +172,6 @@ function rotteImpostazioni(db) {
     if (errore) return res.status(400).send(paginaElimina(req, nome, [errore]));
     vai(res, "/admin/impostazioni?scheda=categorie", "fatto", `Categoria «${nome}» eliminata.`);
   });
-  router.post("/admin/impostazioni/categorie/assegna", soloAdmin, (req, res) => {
-    const materia = String(req.body?.materia ?? "");
-    const n = Cat.assegnaApertesenzaSquadra(db, materia, req.utente);
-    vai(res, "/admin/impostazioni?scheda=categorie", "fatto", `Categoria «${materia}»: ${n} ${n === 1 ? "scadenza assegnata" : "scadenze assegnate"}.`);
-  });
-
   // ── Chiusure e valori predefiniti ──
   router.post("/admin/impostazioni/chiusure", soloAdmin, (req, res) => {
     const errore = C.aggiungiChiusura(db, String(req.body?.data ?? ""), req.body?.motivo, req.utente.id);
@@ -191,6 +184,11 @@ function rotteImpostazioni(db) {
   router.post("/admin/impostazioni/valori", soloAdmin, (req, res) => {
     const errore = salvaImpostazioni(db, req.body ?? {}, req.utente.id);
     vai(res, "/admin/impostazioni?scheda=valori", errore ? "errore" : "fatto", errore || "Valori salvati.");
+  });
+
+  router.post("/admin/impostazioni/sicurezza", soloAdmin, (req, res) => {
+    const errore = salvaSicurezza(db, req.body ?? {}, req.utente.id);
+    vai(res, "/admin/impostazioni?scheda=sicurezza", errore ? "errore" : "fatto", errore || "Impostazioni di sicurezza salvate.");
   });
 
   // ── Posta in uscita ──

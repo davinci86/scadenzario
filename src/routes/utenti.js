@@ -19,6 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 const express = require("express");
 const U = require("../db/utenti");
+const { controllaPassword } = require("../auth/regole-password");
 const { registra } = require("../db/registro");
 const { richiediAccesso, richiediRuolo } = require("../auth/permessi");
 const { verificaPassword } = require("../auth/password");
@@ -92,10 +93,10 @@ function rotteUtenti(db) {
   // ── Password provvisoria ──
   router.post("/admin/utenti/:id/password", soloAdmin, conUtente((req, res, persona) => {
     const password = String(req.body?.password ?? "");
-    if (password.length < U.PASSWORD_MINIMA) {
-      return res.status(400).send(scheda(req, persona, { errori: [`La password provvisoria deve avere almeno ${U.PASSWORD_MINIMA} caratteri.`] }));
-    }
     const io = persona.id === req.utente.id;
+    const problemi = controllaPassword(password, { persona: { nome: persona.nome, nomeUtente: persona.nome_utente, email: persona.email },
+      hashVecchi: io ? U.hashVecchi(db, persona.id) : [] });
+    if (problemi.length) return res.status(400).send(scheda(req, persona, { errori: problemi }));
     U.impostaPassword(db, persona.id, password, { provvisoria: !io, tranneSessione: io ? impronta(leggiCookie(req)) : null });
     registra(db, req.utente.id, "Utenti", `${persona.nome}: nuova password provvisoria`);
     vai(res, persona.id, io ? "Password cambiata." : "Password provvisoria impostata. Al prossimo accesso dovrà sceglierne una sua.");
@@ -151,9 +152,8 @@ function rotteUtenti(db) {
     const riga = db.prepare("SELECT password_hash FROM utenti WHERE id = ?").get(req.utente.id);
     const errori = [];
     if (!verificaPassword(attuale, riga.password_hash)) errori.push("La password attuale non è corretta.");
-    if (nuova.length < U.PASSWORD_MINIMA) errori.push(`La nuova password deve avere almeno ${U.PASSWORD_MINIMA} caratteri.`);
     else if (nuova !== conferma) errori.push("Le due nuove password non coincidono.");
-    else if (nuova === attuale) errori.push("La nuova password deve essere diversa da quella attuale.");
+    else errori.push(...controllaPassword(nuova, { persona: req.utente, hashVecchi: U.hashVecchi(db, req.utente.id) }));
     if (errori.length) return res.status(400).send(paginaPassword(req.utente, { errori }));
     // Le altre sessioni aperte con la vecchia password si chiudono; questa resta
     U.impostaPassword(db, req.utente.id, nuova, { provvisoria: false, tranneSessione: impronta(leggiCookie(req)) });
@@ -161,6 +161,53 @@ function rotteUtenti(db) {
     // Primo accesso (password provvisoria): si va alla dashboard, dove parte il tutorial
     res.redirect(req.utente.cambiaPassword ? "/" : "/profilo?password=1");
   });
+
+  // ── Verifica in due passaggi (ognuno per sé) ──
+  const DP = require("../auth/due-passaggi");
+  const V2 = require("../views/due-passaggi");
+  const passwordGiusta = (req) => verificaPassword(String(req.body?.password ?? ""),
+    db.prepare("SELECT password_hash FROM utenti WHERE id = ?").get(req.utente.id).password_hash);
+  const torna2 = (res, chiave, testo) => res.redirect(`/profilo/due-passaggi?${chiave}=${encodeURIComponent(testo)}`);
+  const nessunaCache = (res) => res.setHeader("Cache-Control", "no-store"); // QR e codici non restano nel browser
+
+  router.get("/profilo/due-passaggi", richiediAccesso, (req, res) => {
+    res.send(V2.paginaDuePassaggi(req.utente, { stato: DP.stato(db, req.utente.id),
+      fatto: String(req.query.fatto ?? "").slice(0, 200), errore: String(req.query.errore ?? "").slice(0, 200) }));
+  });
+  router.post("/profilo/due-passaggi/inizia", richiediAccesso, (req, res) => {
+    if (DP.stato(db, req.utente.id).attivo) return torna2(res, "errore", "È già attiva.");
+    nessunaCache(res);
+    res.send(V2.paginaAttivazione(req.utente, DP.iniziaAttivazione(db, req.utente.id)));
+  });
+  router.post("/profilo/due-passaggi/conferma", richiediAccesso, (req, res) => {
+    const esito = DP.confermaAttivazione(db, req.utente.id, req.body?.codice);
+    nessunaCache(res);
+    if (esito.errore) {
+      const mostra = DP.mostraAttivazione(db, req.utente.id);
+      if (!mostra) return torna2(res, "errore", esito.errore);
+      return res.status(400).send(V2.paginaAttivazione(req.utente, { ...mostra, errore: esito.errore }));
+    }
+    res.send(V2.paginaCodiciRiserva(req.utente, { codici: esito.codici, primaVolta: true }));
+  });
+  router.post("/profilo/due-passaggi/riserva", richiediAccesso, (req, res) => {
+    if (!DP.stato(db, req.utente.id).attivo) return torna2(res, "errore", "La verifica non è attiva.");
+    if (!passwordGiusta(req)) return torna2(res, "errore", "Password non corretta.");
+    nessunaCache(res);
+    res.send(V2.paginaCodiciRiserva(req.utente, { codici: DP.rigeneraRiserva(db, req.utente.id), primaVolta: false }));
+  });
+  router.post("/profilo/due-passaggi/togli", richiediAccesso, (req, res) => {
+    if (!passwordGiusta(req)) return torna2(res, "errore", "Password non corretta.");
+    if (!DP.verificaCodice(db, req.utente.id, req.body?.codice).ok) return torna2(res, "errore", "Il codice non è giusto.");
+    DP.disattiva(db, req.utente.id, req.utente.id);
+    torna2(res, "fatto", "Verifica in due passaggi tolta: per entrare basta la password.");
+  });
+
+  // L'Admin la toglie a chi ha perso il telefono e i codici di riserva
+  router.post("/admin/utenti/:id/due-passaggi/togli", soloAdmin, conUtente((req, res, persona) => {
+    if (req.body?.conferma !== "1") return res.status(400).send(scheda(req, persona, { errori: ["Spunta la conferma per togliere la verifica in due passaggi."] }));
+    DP.disattiva(db, persona.id, req.utente.id, "dall'Admin (telefono perso o cambiato)");
+    vai(res, persona.id, "Verifica in due passaggi tolta: al prossimo accesso basterà la password. Potrà riattivarla dal suo profilo.");
+  }));
 
   return router;
 }

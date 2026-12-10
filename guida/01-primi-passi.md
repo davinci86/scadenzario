@@ -1,7 +1,7 @@
 titolo: Primi passi
 ruoli: tutti
 ---
-Lo Scadenzario sostituisce la tabella Word dello studio: le stesse righe, gli stessi colori, ma ogni scadenza sa chi se ne occupa, quando scade e cosa le è successo.
+Lo Scadenzario sostituisce la tabella Word dello studio: le stesse righe, gli stessi colori, ma ogni scadenza sa chi la redige, chi la corregge e chi la deposita, di chi è il turno, quando scade e cosa le è successo.
 
 # Entrare
 - Apri il browser su un computer dello studio e vai all'indirizzo dello Scadenzario.

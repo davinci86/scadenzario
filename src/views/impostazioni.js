@@ -1,16 +1,18 @@
 // ─────────────────────────────────────────────────────────────
 // IMPOSTAZIONI (solo Admin): le pagine
 //   Catalogo degli atti · un atto · Modifica dei termini
-//   Festività e chiusure · Valori predefiniti · Posta in uscita
+//   Categorie · Festività e chiusure · Valori predefiniti · Sicurezza · Posta in uscita
 // ─────────────────────────────────────────────────────────────
 const { esc, layout } = require("./html");
 const { EVENTI } = require("../dominio/stati");
 const { formatta, formattaMomento, oggi } = require("../dominio/date");
 const { MOTIVI } = require("../db/catalogo");
-const { VALORI } = require("../servizi/impostazioni");
+const { VALORI, MESI_CAMBIO } = require("../servizi/impostazioni");
+const { REGOLE } = require("../auth/regole-password");
+const { COMPITI, COMPITI_ATTO } = require("../dominio/incarichi");
 const { MODALITA, SICUREZZA } = require("../servizi/posta");
 
-const SCHEDE = [["", "Catalogo degli atti"], ["categorie", "Categorie e squadre"], ["festivita", "Festività e chiusure"], ["valori", "Valori predefiniti"], ["posta", "Posta in uscita"]];
+const SCHEDE = [["", "Catalogo degli atti"], ["categorie", "Categorie"], ["festivita", "Festività e chiusure"], ["valori", "Valori predefiniti"], ["sicurezza", "Sicurezza"], ["posta", "Posta in uscita"]];
 const TIPO = { scadenza: "Scadenza", adempimento: "Adempimento" };
 
 function cornice(utente, { titolo, scheda = null, contenuto, fatto = "", errore = "" }) {
@@ -45,16 +47,17 @@ ${materie.map((m) => `
 <section class="pannello">
   <h2>${esc(m)}</h2>
   <table class="semplice catalogo">
-    <thead><tr><th>Atto</th><th>Come si calcola</th><th>Promemoria</th><th>Stato</th><th></th></tr></thead>
+    <thead><tr><th>Atto</th><th>Come si calcola</th><th>Chi se ne occupa</th><th>Promemoria</th><th>Stato</th><th></th></tr></thead>
     <tbody>${atti.filter((a) => a.materia === m).map((a) => `
       <tr${a.attivo ? "" : ' class="spento"'}>
         <td><b>${esc(a.nome)}</b><br><span class="nota">${TIPO[a.tipo]} · ${a.aperte} ${a.aperte === 1 ? "aperta" : "aperte"}</span></td>
         <td>${esc(a.regolaTesto)}</td>
+        <td class="nota">${COMPITI_ATTO.map((c) => `${COMPITI[c].nome}: ${a[`${c}_nome`] ? esc(a[`${c}_nome`]) : "<b>—</b>"}`).join("<br>")}</td>
         <td>${a.promemoria ? `${esc(a.promemoria.replaceAll(",", ", "))} gg prima` : `<span class="nota">solo il giorno prima</span>`}</td>
         <td>${a.attivo ? `<span class="etichetta ok">Attivo</span>` : `<span class="etichetta">Disattivato</span>`}</td>
         <td class="azioni-riga"><a class="btn piccolo" href="/admin/impostazioni/atti/${a.id}">Modifica</a></td>
       </tr>
-      ${a.versioni.length ? `<tr class="riga-storico"><td colspan="5"><details><summary>Storico (${a.versioni.length})</summary>${storicoAtto(a.versioni)}</details></td></tr>` : ""}`).join("")}
+      ${a.versioni.length ? `<tr class="riga-storico"><td colspan="6"><details><summary>Storico (${a.versioni.length})</summary>${storicoAtto(a.versioni)}</details></td></tr>` : ""}`).join("")}
     </tbody>
   </table>
 </section>`).join("") || `<p class="nota">Il catalogo è vuoto: aggiungi il primo atto.</p>`}` });
@@ -71,12 +74,13 @@ function storicoAtto(versioni) {
 }
 
 // ── Un atto (nuovo o da modificare) ──────────────────────────
-function paginaAtto(utente, atto, { valori, errori = [], materie = [] }) {
+function paginaAtto(utente, atto, { valori, errori = [], materie = [], persone = [] }) {
   const nuovo = !atto;
   const v = valori ?? (atto ? {
     nome: atto.nome, materia: atto.materia, tipo: atto.tipo, evento: atto.evento, direzione: atto.direzione, giorni: atto.giorni,
     feriale: atto.sospensione_feriale ? "1" : "", proroga: atto.sposta_giorno_utile ? "1" : "",
     promemoria: atto.promemoria.replaceAll(",", ", "), attivo: atto.attivo ? "1" : "",
+    ...Object.fromEntries(COMPITI_ATTO.map((c) => [`incarico_${c}`, String(atto[`${c}_id`] ?? "")])),
   } : { tipo: "scadenza", evento: "notifica", direzione: "avanti", giorni: 30, feriale: "1", proroga: "1", promemoria: "7, 1", attivo: "1" });
   const sel = (opzioni, attuale) => Object.entries(opzioni).map(([k, nome]) =>
     `<option value="${k}"${String(attuale) === k ? " selected" : ""}>${esc(nome)}</option>`).join("");
@@ -99,7 +103,7 @@ ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}
         <option value="">Scegli la categoria…</option>
         ${materie.map((m) => `<option value="${esc(m)}"${v.materia === m ? " selected" : ""}>${esc(m)}</option>`).join("")}
       </select>
-      <p class="nota">Per una categoria nuova: <a href="/admin/impostazioni?scheda=categorie">Categorie e squadre</a>.</p></div>
+      <p class="nota">Per una categoria nuova: <a href="/admin/impostazioni?scheda=categorie">Categorie</a>.</p></div>
     <div class="campo"><label for="tipo">Tipo</label><select id="tipo" name="tipo">${sel(TIPO, v.tipo)}</select></div>
   </div>
   <fieldset class="campo riquadro-regola"><legend>Come si calcola il termine</legend>
@@ -113,6 +117,17 @@ ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}
     ${spunta("feriale", "Si applica la <b>sospensione feriale</b> (1–31 agosto)")}
     ${spunta("proroga", "Se cade di sabato, domenica o festivo <b>si sposta al primo giorno utile</b>")}
     <p class="anteprima-regola" id="anteprima-regola" aria-live="polite"></p>
+  </fieldset>
+  <fieldset class="campo riquadro-regola"><legend>Chi se ne occupa</legend>
+    <p class="nota">Queste persone si assegnano da sole a ogni <b>nuova</b> scadenza di questo atto. Chi inserisce la scadenza
+      (Admin o Editor) può cambiarle, e dopo si possono sempre cambiare dalla scheda. Le scadenze già inserite non cambiano.</p>
+    <div class="incarichi">${COMPITI_ATTO.map((c) => `
+      <div class="campo"><label for="incarico_${c}"><b>${COMPITI[c].nome}</b> <span class="tenue">· ${COMPITI[c].spiega}</span></label>
+        <select id="incarico_${c}" name="incarico_${c}">
+          <option value="">— nessuno: resta da assegnare —</option>
+          ${persone.map((p) => `<option value="${p.id}"${String(v[`incarico_${c}`] ?? "") === String(p.id) ? " selected" : ""}>${esc(p.nome)}</option>`).join("")}
+        </select></div>`).join("")}
+    </div>
   </fieldset>
   <div class="campo"><label for="promemoria">Promemoria (giorni prima, separati da virgola)</label>
     <input id="promemoria" name="promemoria" value="${esc(v.promemoria ?? "")}" placeholder="Es. 15, 7, 1">
@@ -186,14 +201,12 @@ ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}
 </form>` });
 }
 
-// ── Categorie e squadre ──────────────────────────────────────
-// Per ogni categoria (materia) la squadra che si propone da sola
-// quando si inserisce una scadenza di quella categoria.
-function paginaCategorie(utente, { categorie, persone, fatto, errore }) {
+// ── Categorie ────────────────────────────────────────────────
+function paginaCategorie(utente, { categorie, fatto, errore }) {
   return cornice(utente, { titolo: "Impostazioni", scheda: "categorie", fatto, errore, contenuto: `
-<p class="nota">Quando si inserisce una scadenza, la squadra della sua categoria si spunta da sola nel modulo: chi inserisce
-  può cambiarla prima di salvare, e dopo Admin ed Editor la cambiano a mano come sempre. Una modifica qui vale per le
-  scadenze <b>nuove</b>. Ogni atto del catalogo appartiene a una categoria.</p>
+<p class="nota">Le categorie raggruppano gli atti del catalogo e le scadenze per materia (es. Immigrazione, Civile).
+  Chi si occupa di ogni scadenza non dipende dalla categoria: lo decide il catalogo, atto per atto
+  (<a href="/admin/impostazioni">Catalogo degli atti</a> → un atto → «Chi se ne occupa»).</p>
 <form method="post" action="/admin/impostazioni/categorie/nuova" class="in-linea spazio-sopra" data-nome="Nuova categoria">
   <input name="nome" required minlength="2" maxlength="60" placeholder="Nome della nuova categoria, es. Lavoro" aria-label="Nome della nuova categoria" class="campo-categoria">
   <button class="btn piccolo pri">+ Nuova categoria</button>
@@ -201,7 +214,7 @@ function paginaCategorie(utente, { categorie, persone, fatto, errore }) {
 ${categorie.length ? `<div class="griglia-categorie">${categorie.map((c) => `
 <section class="pannello">
   <h2>${esc(c.materia)}</h2>
-  <p class="nota">${c.atti} ${c.atti === 1 ? "atto" : "atti"} nel catalogo${c.utenti.length ? "" : " · <b>nessuna squadra</b>: le nuove scadenze restano da assegnare"}</p>
+  <p class="nota">${c.atti} ${c.atti === 1 ? "atto" : "atti"} nel catalogo · ${c.aperte} ${c.aperte === 1 ? "scadenza aperta" : "scadenze aperte"}</p>
   <details class="gestione-categoria">
     <summary>Rinomina o elimina</summary>
     <form method="post" action="/admin/impostazioni/categorie/rinomina" class="in-linea" data-nome="Rinomina ${esc(c.materia)}">
@@ -211,22 +224,6 @@ ${categorie.length ? `<div class="griglia-categorie">${categorie.map((c) => `
     </form>
     <p><a class="btn piccolo pericolo" href="/admin/impostazioni/categorie/elimina?nome=${encodeURIComponent(c.materia)}">Elimina la categoria…</a></p>
   </details>
-  <form method="post" action="/admin/impostazioni/categorie" class="modulo" data-nome="Squadra della categoria ${esc(c.materia)}">
-    <input type="hidden" name="materia" value="${esc(c.materia)}">
-    <div class="persone-categoria">${persone.map((p) => `
-      <div class="persona">
-        <label class="spunta"><input type="checkbox" name="squadra" value="${p.id}"${c.utenti.includes(p.id) ? " checked" : ""}> ${esc(p.nome)}</label>
-        <label class="spunta tenue"><input type="radio" name="referente" value="${p.id}"${c.referente === p.id ? " checked" : ""}> ★ referente</label>
-      </div>`).join("")}
-    </div>
-    <button class="btn piccolo pri">Salva</button>
-  </form>
-  ${c.daAssegnare && c.utenti.length ? `
-  <form method="post" action="/admin/impostazioni/categorie/assegna" class="spazio-sopra">
-    <input type="hidden" name="materia" value="${esc(c.materia)}">
-    <p class="avviso">${c.daAssegnare} ${c.daAssegnare === 1 ? "scadenza aperta" : "scadenze aperte"} di questa categoria ${c.daAssegnare === 1 ? "è" : "sono"} ancora da assegnare.
-      <button class="btn piccolo">Assegnale a questa squadra</button></p>
-  </form>` : ""}
 </section>`).join("")}</div>` : `<p class="nota">Nessuna categoria: aggiungi prima degli atti al catalogo.</p>`}` });
 }
 
@@ -234,7 +231,7 @@ ${categorie.length ? `<div class="griglia-categorie">${categorie.map((c) => `
 function paginaEliminaCategoria(utente, nome, { contenuto: c, altre, errori = [] }) {
   const vuota = !c.atti && !c.scadenze;
   return cornice(utente, { titolo: "Elimina categoria", contenuto: `
-<nav class="briciole"><a href="/admin/impostazioni?scheda=categorie"><span aria-hidden="true">←</span> Categorie e squadre</a></nav>
+<nav class="briciole"><a href="/admin/impostazioni?scheda=categorie"><span aria-hidden="true">←</span> Categorie</a></nav>
 <h1>Elimina la categoria «${esc(nome)}»</h1>
 ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}</div>` : ""}
 <form method="post" action="/admin/impostazioni/categorie/elimina" class="pannello modulo-grande zona-pericolo" data-nome="Elimina categoria">
@@ -242,8 +239,7 @@ ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}
   <ul class="semplice">
     <li><b>${c.atti}</b> ${c.atti === 1 ? "atto del catalogo" : "atti del catalogo"} e <b>${c.scadenze}</b> ${c.scadenze === 1 ? "scadenza" : "scadenze"}
       (${c.aperte === 1 ? "1 aperta" : `${c.aperte} aperte`}) fanno parte di questa categoria.</li>
-    ${c.squadra ? `<li>La sua squadra predefinita (${c.squadra} ${c.squadra === 1 ? "persona" : "persone"}) viene tolta: per le nuove scadenze varrà quella della categoria di destinazione.</li>` : ""}
-    <li>Le squadre già assegnate alle scadenze <b>non cambiano</b>.</li>
+    <li>Chi si occupa delle scadenze <b>non cambia</b>.</li>
   </ul>
   ${vuota ? `<p class="nota">La categoria è vuota: si può eliminare senza spostare niente.</p>` : altre.length ? `
   <div class="campo"><label for="destinazione">In quale categoria spostare atti e scadenze?</label>
@@ -306,6 +302,28 @@ function paginaValori(utente, { imp, fatto, errore }) {
   <p class="nota">Il giorno prima e l'avviso di scadenza superata restano sempre attivi.</p>
   <div class="azioni"><button class="btn pri">Salva</button></div>
 </form>` });
+}
+
+// ── Sicurezza ────────────────────────────────────────────────
+function paginaSicurezza(utente, { imp, fatto, errore }) {
+  return cornice(utente, { titolo: "Impostazioni", scheda: "sicurezza", fatto, errore, contenuto: `
+<form method="post" action="/admin/impostazioni/sicurezza" class="pannello modulo-grande" data-nome="Sicurezza">
+  <h2>Cambio periodico della password</h2>
+  <p class="nota">Allo scadere, al primo accesso ognuno deve sceglierne una nuova (diversa dalle ultime 3).
+  Il conto parte dal giorno in cui ciascuno ha scelto la sua password attuale.</p>
+  <div class="radios">${Object.entries(MESI_CAMBIO).map(([mesi, nome]) => `
+    <label class="radio"><input type="radio" name="mesiCambioPassword" value="${mesi}"${Number(mesi) === imp.mesiCambioPassword ? " checked" : ""} required>
+      <span><b>${nome}</b></span></label>`).join("")}
+  </div>
+  <div class="azioni"><button class="btn pri">Salva</button></div>
+</form>
+<section class="pannello">
+  <h2>Regole delle password</h2>
+  <p class="nota">Valgono per ogni password nuova, anche quella provvisoria. Le password già in uso restano valide finché non si cambiano.</p>
+  <ul>${REGOLE.map((r) => `<li>${esc(r.testo)}</li>`).join("")}
+    <li>Non deve contenere nome, cognome o nome utente</li>
+    <li>Non deve essere troppo comune (es. «Password123!»)</li></ul>
+</section>` });
 }
 
 // ── Posta in uscita ──────────────────────────────────────────
@@ -377,4 +395,4 @@ ${stato}
 </section>` });
 }
 
-module.exports = { paginaCatalogo, paginaAtto, paginaCambio, paginaCategorie, paginaEliminaCategoria, paginaFestivita, paginaValori, paginaPosta };
+module.exports = { paginaCatalogo, paginaAtto, paginaCambio, paginaCategorie, paginaEliminaCategoria, paginaFestivita, paginaValori, paginaSicurezza, paginaPosta };

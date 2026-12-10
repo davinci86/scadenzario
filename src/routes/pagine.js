@@ -8,7 +8,7 @@ const { richiediAccesso, richiediRuolo } = require("../auth/permessi");
 const { ultimeAttivita } = require("../db/registro");
 const { paginaDashboard } = require("../views/dashboard");
 const { paginaRegistro } = require("../views/utenti");
-const { elencoScadenze, utentiAttivi } = require("../db/scadenze");
+const { daAssegnare, elencoScadenze, utentiAttivi } = require("../db/scadenze");
 const { giorniDaOggi } = require("../dominio/date");
 const { puoModificare, eAdmin, vedeIngressi } = require("../auth/regole");
 const { notificheDi } = require("../db/notifiche");
@@ -53,10 +53,10 @@ function rottePagine(db) {
       // Solo per l'Admin
       daVerificare: eAdmin(u) ? elencoScadenze(db, { daVerificare: true }) : null,
     };
-    // Solo per chi può assegnare: scadenze senza squadra, quadro dello studio, chi ha cosa
+    // Solo per chi può assegnare: scadenze dove manca chi è di turno, quadro dello studio, chi ha cosa
     if (puoModificare(u)) {
       const aperte = elencoScadenze(db, {});
-      dati.daAssegnare = aperte.filter((s) => s.squadra.length === 0);
+      dati.daAssegnare = aperte.filter(daAssegnare);
       dati.studio = { aperte: aperte.length, scadute: aperte.filter((s) => giorniDaOggi(s.data) < 0) };
       dati.chiHaCosa = utentiAttivi(db).map((persona) => ({
         persona,

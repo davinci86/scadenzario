@@ -29,8 +29,8 @@ test("il manuale mostra a ognuno le pagine del suo ruolo", async (t) => {
 test("la ricerca trova nel manuale (secondo il ruolo) e nelle procedure", async (t) => {
   const { indirizzo } = await avviaApp(t);
   const collab = (await accedi(indirizzo, "m.deluca")).cookie;
-  const r = await (await apri(indirizzo, "/guida?q=referente", collab)).text();
-  assert.match(r, /Risultati per «referente»/);
+  const r = await (await apri(indirizzo, "/guida?q=correttore", collab)).text();
+  assert.match(r, /Risultati per «correttore»/);
   assert.match(r, /La scheda di una scadenza/);
   assert.equal((await (await apri(indirizzo, "/guida?q=ripristino", collab)).text()).includes("Backup e ripristino"), false);
 });

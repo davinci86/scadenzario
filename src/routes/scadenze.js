@@ -4,7 +4,7 @@
 //   GET  /scadenze/nuova              il modulo di inserimento
 //   POST /scadenze                    salva una nuova scadenza
 //   GET  /scadenze/:id                il dettaglio di una scadenza
-//   POST /scadenze/:id/…              le azioni (stato, squadra, nota…)
+//   POST /scadenze/:id/…              le azioni (stato, incarichi, nota…)
 //   GET  /api/termine                 calcola un termine (per l'anteprima nel modulo)
 // ─────────────────────────────────────────────────────────────
 const express = require("express");
@@ -17,6 +17,14 @@ const S = require("../db/scadenze");
 const { attiAttivi, trovaAtto, aRegola, chiusure } = require("../db/atti");
 const { calcolaTermine, regolaAParole, spiegaCalcolo } = require("../dominio/termini");
 const { TIPI, statiDi, primoStato, eChiuso } = require("../dominio/stati");
+const { COMPITI, compitiDi, turnoDi } = require("../dominio/incarichi");
+
+// Le persone che il catalogo decide per un atto (solo quelle attive)
+function incarichiDiAtto(atto, attivi) {
+  const r = {};
+  for (const c of ["redattore", "correttore", "deposito"]) r[c] = attivi.has(atto?.[`${c}_id`]) ? atto[`${c}_id`] : null;
+  return r;
+}
 const D = require("../dominio/date");
 const { paginaScadenzario } = require("../views/scadenzario");
 const { paginaNuova, moduloNuova } = require("../views/nuova");
@@ -32,7 +40,7 @@ const { paginaErrore } = require("../views/errore");
 
 // ── Lettura del modulo "Nuova scadenza" ─────────────────────
 // Controlla i dati inviati e, se sono validi, calcola la scadenza.
-// Restituisce { dati, squadra } oppure { errori }.
+// Restituisce { dati, incarichi, automatica } oppure { errori }.
 function leggiNuovaScadenza(db, corpo) {
   const errori = [];
   const testo = (campo, max) => String(corpo[campo] ?? "").trim().slice(0, max);
@@ -105,23 +113,23 @@ function leggiNuovaScadenza(db, corpo) {
     dati.materia = C.categorie(db).includes(scelta) ? scelta : "";
   }
 
-  // La squadra: solo utenti attivi; il referente deve farne parte.
-  // "squadra_da_categoria" = 1 vuol dire che chi inserisce non l'ha toccata:
-  // se non è arrivato nessun nome (es. JavaScript spento) usiamo quella della categoria.
+  // Gli incarichi (redattore, correttore, deposito; per le udienze chi la segue).
+  // Per un atto del catalogo le persone le decide il catalogo. Chi inserisce può
+  // cambiarle: "incarichi_toccati" = 1 vuol dire che l'ha fatto (lo segna il JavaScript
+  // del modulo). Un campo lasciato vuoto senza averlo toccato prende la persona del catalogo.
   const attivi = new Set(S.utentiAttivi(db).map((u) => u.id));
-  let squadra = [...new Set([].concat(corpo.squadra ?? []).map(Number))].filter((id) => attivi.has(id));
-  let referente = Number(corpo.referente);
-  const predefinita = dati.materia ? C.squadraDiCategoria(db, dati.materia) : { utenti: [], referente: null };
-  if (corpo.squadra_da_categoria === "1" && !squadra.length && predefinita.utenti.length) {
-    squadra = predefinita.utenti;
-    referente = predefinita.referente;
+  const predefiniti = dati.atto_id ? incarichiDiAtto(trovaAtto(db, dati.atto_id), attivi) : {};
+  const toccati = corpo.incarichi_toccati === "1";
+  const incarichi = {};
+  for (const compito of TIPI[tipo] ? compitiDi(tipo) : []) {
+    const scelto = Number(corpo[`incarico_${compito}`]);
+    incarichi[compito] = attivi.has(scelto) ? scelto : toccati ? null : predefiniti[compito] ?? null;
   }
-  dati.referente_id = squadra.includes(referente) ? referente : squadra[0] ?? null;
-  // È proprio la squadra della categoria? (lo annotiamo nello storico)
-  const automatica = predefinita.utenti.length > 0 && corpo.squadra_da_categoria === "1" &&
-    squadra.length === predefinita.utenti.length && squadra.every((id) => predefinita.utenti.includes(id));
+  // Sono proprio quelli del catalogo? (lo annotiamo nello storico)
+  const automatica = Object.values(predefiniti).some(Boolean) &&
+    Object.entries(incarichi).every(([c, id]) => (predefiniti[c] ?? null) === id);
 
-  return errori.length ? { errori } : { dati, squadra, automatica };
+  return errori.length ? { errori } : { dati, incarichi, automatica };
 }
 
 function rotteScadenze(db) {
@@ -143,12 +151,11 @@ function rotteScadenze(db) {
     res.send(paginaScadenzario(req.utente, S.elencoScadenze(db, filtri), filtri, S.utentiAttivi(db)));
   });
 
-  // Cosa serve al modulo oltre ad atti e persone: termini fuori catalogo,
-  // categorie e la squadra predefinita di ognuna
+  // Cosa serve al modulo oltre ad atti e persone: termini fuori catalogo e categorie
+  // (le persone decise dal catalogo per ogni atto viaggiano con gli atti)
   const opzioniModulo = () => ({
     terminiAltro: leggiImpostazioni(db).terminiAltro,
     categorie: C.categorie(db),
-    squadre: C.mappaSquadre(db),
   });
 
   // ── Nuova scadenza ──
@@ -168,22 +175,21 @@ function rotteScadenze(db) {
         : paginaNuova(req.utente, attiAttivi(db), S.utentiAttivi(db), req.body, esito.errori, opzioniModulo());
       return res.status(400).send(modulo);
     }
-    const { dati, squadra, automatica } = esito;
-    const id = S.creaScadenza(db, dati, squadra, req.utente.id);
+    const { dati, incarichi, automatica } = esito;
+    const id = S.creaScadenza(db, dati, incarichi, req.utente.id);
     S.aggiungiStorico(db, id, req.utente.id,
       `Scadenza inserita${dati.materia ? ` · categoria ${dati.materia}` : ""}${dati.calcolo ? " · " + dati.calcolo : ""}${dati.da_verificare ? " · termine da verificare" : ""}`);
-    if (squadra.length) {
-      const chi = db.prepare(`SELECT nome FROM utenti WHERE id IN (${squadra.map(() => "?").join(",")})`).all(...squadra).map((u) => u.nome).join(", ");
-      S.aggiungiStorico(db, id, req.utente.id, automatica
-        ? `Assegnata in automatico (categoria ${dati.materia}): ${chi}`
-        : `Assegnata a mano: ${chi}`);
+    const nuova = S.trovaScadenza(db, id);
+    const elenco = Object.entries(nuova.incarichi).filter(([, p]) => p).map(([c, p]) => `${COMPITI[c].nome}: ${p.nome}`);
+    if (elenco.length) {
+      S.aggiungiStorico(db, id, req.utente.id, `${automatica ? "Incarichi dal catalogo" : "Incarichi"} · ${elenco.join(" · ")}`);
     }
-    // Notifiche: a chi è stato assegnato, e all'Admin se il termine va verificato
-    for (const persona of squadra) {
-      notifica(db, { utenti: [persona], scadenzaId: id, autore: req.utente.id,
-        testo: automatica
-          ? `Ti è stata assegnata ${dati.tipo === "udienza" ? "un'udienza" : "una scadenza"} (categoria ${dati.materia})${persona === dati.referente_id ? " come referente" : ""}`
-          : `${req.utente.nome} ti ha assegnato ${dati.tipo === "udienza" ? "un'udienza" : "una scadenza"}${persona === dati.referente_id ? " come referente" : ""}` });
+    // Notifiche: a ognuno i suoi incarichi; chi è di turno lo sa subito
+    for (const persona of nuova.squadra) {
+      const suoi = Object.entries(nuova.incarichi).filter(([, p]) => p?.id === persona.id).map(([c]) => COMPITI[c].nome.toLowerCase());
+      notifica(db, { utenti: [persona.id], scadenzaId: id, autore: req.utente.id,
+        testo: `Nuov${dati.tipo === "udienza" ? "a udienza" : "a scadenza"}: sei ${suoi.join(" e ")}` +
+          (nuova.diTurno?.id === persona.id ? ` · tocca a te: ${COMPITI[nuova.turno].tocca}` : "") });
     }
     if (dati.da_verificare) {
       const admin = db.prepare("SELECT id FROM utenti WHERE ruolo = 'admin' AND attivo = 1").all().map((u) => u.id);
@@ -231,17 +237,24 @@ function rotteScadenze(db) {
   };
   const soloEditor = (s, u) => puoModificare(u);
   // Avvisa la squadra (tranne chi ha fatto l'azione); se non c'è squadra, nessuno.
-  const avvisaSquadra = (s, utente, testo) =>
-    notifica(db, { utenti: s.squadra.map((p) => p.id), scadenzaId: s.id, autore: utente.id, testo });
+  const avvisaSquadra = (s, utente, testo, tranne = []) =>
+    notifica(db, { utenti: s.squadra.map((p) => p.id).filter((id) => !tranne.includes(id)), scadenzaId: s.id, autore: utente.id, testo });
 
-  // Cambio di stato
+  // Cambio di stato. Chi è di turno con il nuovo stato riceve «Tocca a te»,
+  // gli altri della squadra l'avviso normale.
   azione("stato", puoLavorare, (s, corpo, utente) => {
     const nuovo = String(corpo.stato ?? "");
     if (!statiDi(s.tipo).includes(nuovo) || nuovo === "Rinviata") return "Stato non valido.";
     if (nuovo === s.stato) return;
     S.aggiornaScadenza(db, s.id, { stato: nuovo });
     traccia(s, utente, `Stato: ${s.stato} → ${nuovo}`, "Stato");
-    avvisaSquadra(s, utente, `${utente.nome} ha portato lo stato a «${nuovo}»`);
+    const turno = turnoDi(s.tipo, nuovo);
+    const diTurno = turno && turno !== s.turno ? s.incarichi[turno] : null;
+    if (diTurno) {
+      notifica(db, { utenti: [diTurno.id], scadenzaId: s.id, autore: utente.id,
+        testo: `Tocca a te: ${COMPITI[turno].tocca} (${utente.nome} ha portato lo stato a «${nuovo}»)` });
+    }
+    avvisaSquadra(s, utente, `${utente.nome} ha portato lo stato a «${nuovo}»`, diTurno ? [diTurno.id] : []);
   });
 
   // Rinvio di un'udienza: chiude questa e ne crea una nuova con la nuova data
@@ -252,8 +265,8 @@ function rotteScadenze(db) {
     if (ora && !/^\d{2}:\d{2}$/.test(ora)) return "L'ora non è valida.";
     const nuovaId = S.creaScadenza(db, {
       tipo: "udienza", cliente: s.cliente, attivita: s.attivita, ufficio: s.ufficio, fascicolo: s.fascicolo,
-      data, ora, stato: primoStato("udienza"), referente_id: s.referente_id,
-    }, s.squadra.map((p) => p.id), utente.id);
+      data, ora, stato: primoStato("udienza"), materia: s.materia,
+    }, { udienza: s.incarichi.udienza?.id ?? null }, utente.id);
     S.aggiornaScadenza(db, s.id, { stato: "Rinviata", rinviata_a: nuovaId });
     traccia(s, utente, `Udienza rinviata al ${D.formatta(data)}${ora ? " ore " + ora : ""} (nuova udienza N. ${nuovaId})`, "Rinvio");
     S.aggiungiStorico(db, nuovaId, utente.id, `Creata dal rinvio dell'udienza N. ${s.id}`);
@@ -262,38 +275,27 @@ function rotteScadenze(db) {
     return { vai: nuovaId };
   });
 
-  // Coinvolgere una persona (o assegnare una scadenza che non ha nessuno)
-  azione("squadra", puoLavorare, (s, corpo, utente) => {
-    const persona = S.utentiAttivi(db).find((u) => u.id === Number(corpo.utente));
-    if (!persona) return "Persona non valida.";
-    if (s.squadra.some((p) => p.id === persona.id)) return;
-    S.aggiungiAllaSquadra(db, s.id, persona.id);
-    const prima = s.squadra.length === 0;
-    if (prima || !s.referente_id) S.aggiornaScadenza(db, s.id, { referente_id: persona.id });
-    traccia(s, utente, prima ? `Assegnata a ${persona.nome} (referente)` : `Coinvolto: ${persona.nome}`, prima ? "Assegnazione" : "Modifica");
-    notifica(db, { utenti: [persona.id], scadenzaId: s.id, autore: utente.id,
-      testo: prima ? `${utente.nome} ti ha assegnato questa attività come referente` : `${utente.nome} ti ha coinvolto` });
-  });
-
-  // Togliere una persona (solo Admin ed Editor)
-  azione("squadra/togli", soloEditor, (s, corpo, utente) => {
-    const persona = s.squadra.find((p) => p.id === Number(corpo.utente));
-    if (!persona) return;
-    S.togliDallaSquadra(db, s.id, persona.id);
-    if (s.referente_id === persona.id) {
-      const altro = s.squadra.find((p) => p.id !== persona.id);
-      S.aggiornaScadenza(db, s.id, { referente_id: altro ? altro.id : null });
+  // Cambiare chi ha un incarico (Admin ed Editor): una persona, oppure nessuno
+  azione("incarico", soloEditor, (s, corpo, utente) => {
+    const compito = String(corpo.compito ?? "");
+    if (!compitiDi(s.tipo).includes(compito)) return "Incarico non valido.";
+    const scelto = String(corpo.utente ?? "");
+    const persona = scelto ? S.utentiAttivi(db).find((u) => u.id === Number(scelto)) : null;
+    if (scelto && !persona) return "Persona non valida.";
+    const prima = s.incarichi[compito];
+    if ((prima?.id ?? null) === (persona?.id ?? null)) return;
+    S.impostaIncarico(db, s.id, compito, persona?.id ?? null);
+    const nome = COMPITI[compito].nome;
+    traccia(s, utente, `${nome}: ${prima ? prima.nome : "nessuno"} → ${persona ? persona.nome : "nessuno"}`, "Incarico");
+    if (persona) {
+      notifica(db, { utenti: [persona.id], scadenzaId: s.id, autore: utente.id,
+        testo: `${utente.nome} ti ha affidato l'incarico: ${nome.toLowerCase()}` +
+          (s.turno === compito ? ` · tocca a te: ${COMPITI[compito].tocca}` : "") });
     }
-    traccia(s, utente, `Tolto dalla squadra: ${persona.nome}`);
-  });
-
-  // Cambiare referente
-  azione("referente", puoLavorare, (s, corpo, utente) => {
-    const persona = s.squadra.find((p) => p.id === Number(corpo.utente));
-    if (!persona) return "Il referente deve far parte della squadra.";
-    S.aggiornaScadenza(db, s.id, { referente_id: persona.id });
-    traccia(s, utente, `Referente: ${persona.nome}`);
-    notifica(db, { utenti: [persona.id], scadenzaId: s.id, autore: utente.id, testo: `${utente.nome} ti ha nominato referente` });
+    if (prima) {
+      notifica(db, { utenti: [prima.id], scadenzaId: s.id, autore: utente.id,
+        testo: `${utente.nome} ha affidato a ${persona ? persona.nome : "nessuno"} il tuo incarico: ${nome.toLowerCase()}` });
+    }
   });
 
   // Nota libera nello storico

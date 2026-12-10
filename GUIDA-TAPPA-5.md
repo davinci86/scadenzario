@@ -308,3 +308,141 @@ src/routes/accesso.js      /password-dimenticata e /password-dimenticata/codice
 src/db/database.js         tabella recupero_password (esclusa dai backup)
 test/recupero.test.js
 ```
+
+# Regole delle password e cambio periodico
+
+**Regole** (per ogni password nuova, anche la provvisoria dell'Admin e quella del recupero):
+
+- da 12 a 64 caratteri;
+- almeno una maiuscola, un numero e un carattere speciale;
+- niente nome, cognome o nome utente dentro; niente password troppo comuni
+  (es. «Password123!», «Scadenzario-2026»);
+- non si riusano la password attuale e le 3 precedenti (si tengono solo le **impronte**).
+
+Le password già in uso restano valide finché non si cambiano. Mentre si scrive, un piccolo
+elenco sotto il campo spunta le regole rispettate (`public/js/password.js`); il controllo
+vero è sul server.
+
+**Cambio periodico**: Impostazioni → **Sicurezza** → mai / ogni 6 mesi / ogni 3 mesi.
+Il conto parte dal giorno in cui ognuno ha scelto la password attuale (colonna
+`password_cambiata`). Scaduta la password, al primo click l'app porta alla pagina
+«Cambia la password» con l'avviso «La tua password è scaduta».
+
+## Nel codice
+
+```
+src/auth/regole-password.js   le regole e i controlli
+src/db/utenti.js              impostaPassword salva l'impronta vecchia (ultime 3), hashVecchi
+src/auth/sessioni.js          password scaduta → cambiaPassword
+src/servizi/impostazioni.js   mesiCambioPassword, salvaSicurezza, scadenzaPassword
+src/views/impostazioni.js     paginaSicurezza
+public/js/password.js         l'elenco che si spunta
+test/regole-password.test.js
+```
+
+# Dalla squadra agli incarichi: redattore, correttore, deposito
+
+Come ha chiesto l'avvocato, la «squadra con referente ★» è sostituita da **tre incarichi** per
+ogni scadenza e adempimento: **redattore** (prepara la bozza), **correttore** (la corregge),
+**deposito** (deposita l'atto). Le udienze ne hanno uno: **chi segue l'udienza**.
+
+## Le regole
+
+- Il **catalogo** decide le persone per ogni atto (Impostazioni → Catalogo → un atto →
+  «Chi se ne occupa»): sono le tre colonne del file Excel del catalogo. Si assegnano da sole
+  alle scadenze **nuove** di quell'atto.
+- Chi inserisce (Admin o Editor) può cambiarle prima di salvare; dopo, Admin ed Editor le
+  cambiano dalla scheda con **Cambia** (tutte e tre o una sola). Ogni cambio va nello storico,
+  e chi riceve o lascia l'incarico viene avvisato.
+- Lo **stato** dice di chi è il **turno**: Da iniziare / In elaborazione → redattore;
+  Da correggere → correttore; Da depositare → deposito; udienze aperte → chi la segue.
+  Cambiando stato, la persona di turno riceve **«Tocca a te»**; gli altri l'avviso normale.
+- **Da assegnare** ora vuol dire: manca (o è disattivata) la persona di turno. Admin ed Editor
+  la vedono in dashboard e ricevono anche loro i promemoria, con «Da assegnare».
+- I promemoria vanno a tutte le persone con un incarico; l'avviso di **scadenza superata**
+  va a chi è di turno.
+- Le **categorie** restano solo per raggruppare e filtrare: niente più squadre per categoria.
+- Chi viene **eliminato** lascia gli incarichi delle attività aperte e sparisce dal catalogo.
+
+## Il passaggio dei dati
+
+Al primo avvio, le scadenze con la vecchia squadra diventano incarichi: il referente (o il
+primo) diventa redattore, il secondo correttore, il terzo deposito; per le udienze il
+referente segue l'udienza (`migraIncarichi` in `src/db/database.js`). Succede anche se si
+ripristina un backup di prima di questo cambiamento. La tabella `squadre` resta, ma ora è
+solo «chi ha almeno un incarico», tenuta aggiornata da sola: la usano permessi, filtri e
+promemoria. La colonna `referente_id` e la tabella `categorie_squadre` non si usano più.
+
+## Guida e tutorial
+
+Nuova pagina della Guida **«Chi fa cosa»** (`guida/025-chi-fa-cosa.md`): un ricorso
+seguito dall'inserimento al deposito. Riscritte dashboard, scheda, inserimento, notifiche,
+categorie, catalogo, utenti. Il **tutorial** è riscritto attorno al turno, con un esempio
+concreto per ogni passo (Utente 11 passi, Editor 13, Admin 17); in dashboard ci sono i
+riquadri **Tocca a te** e **Le altre mie scadenze**.
+
+## Nel codice
+
+```
+src/dominio/incarichi.js     COMPITI, compitiDi, turnoDi (lo stato → di chi è il turno)
+src/db/scadenze.js           incarichi, squadra, turno e diTurno su ogni scadenza; impostaIncarico
+src/db/database.js           tabella incarichi, colonne atti.redattore_id/correttore_id/deposito_id, migraIncarichi
+src/db/catalogo.js           salvaIncarichiAtto
+src/routes/scadenze.js       inserimento con le persone del catalogo; POST /scadenze/:id/incarico; «Tocca a te»
+src/servizi/promemoria.js    destinatari e scadute secondo il turno
+public/js/nuova-scadenza.js  i tre campi si compilano dall'atto scelto
+test/incarichi.test.js
+```
+
+# Una connessione per persona, verifica in due passaggi, backup cifrati
+
+## Una sola connessione alla volta
+
+Dopo la password giusta, se la persona ha già una sessione valida altrove, l'app **non** la
+fa entrare subito: mostra «Sei già collegato da un altro computer» (da che ora, ultima attività)
+e chiede se chiudere l'altra connessione. Confermando, l'altra sessione si chiude e chi era là,
+al primo click, torna al login con l'avviso «sei entrato da un altro computer» (`?altrove=1`).
+Nel Registro: «Accesso · Chiusa la connessione aperta su un altro computer».
+
+Come provarla: due browser diversi sullo stesso PC (es. Edge e Chrome), stesso utente.
+
+Tra la password e l'ingresso la persona non è ancora dentro: c'è un **biglietto d'attesa**
+in memoria (`attese` in `src/routes/accesso.js`), valido 5 minuti e una volta sola.
+
+## Verifica in due passaggi (TOTP)
+
+Facoltativa per tutti, dal profilo. Standard RFC 6238 (lo stesso di Google/Microsoft
+Authenticator), funziona senza Internet; verificato con i valori di prova ufficiali.
+
+- Attivazione: QR code (generato sul server con `src/vendor/qrcode-generator.js`, libreria
+  MIT copiata nel progetto: niente da installare) e chiave da scrivere a mano; diventa attiva
+  solo dopo il primo codice giusto.
+- 10 **codici di riserva** (si vedono una volta; salvate solo le impronte).
+- Ogni codice vale una volta (`totp_ultimo`); 5 codici sbagliati e si rifà l'accesso.
+- **Ricorda questo PC per 30 giorni**: cookie `pc_fidato` + tabella `dispositivi_fidati`
+  (si azzera cambiando password o togliendo la verifica).
+- L'Admin può toglierla a chi ha perso telefono e codici (scheda dell'utente), con traccia nel Registro.
+- Il segreto è **cifrato** con la chiave dell'app.
+
+## Backup cifrati
+
+I backup ora sono `.db.gz.cifrato` (AES-256-GCM, stessa chiave dell'app). Un file copiato
+sul NAS o su una chiavetta, senza la chiave, non si apre. I vecchi `.db.gz` restano utilizzabili.
+Pagina Backup → **Chiave di cifratura**: impronta, «Mostra la chiave» (con la password,
+nel Registro) per conservarla fuori dal server, e «Server nuovo: usa la chiave del vecchio».
+
+La chiave ora si chiama `dati/chiave.key` (prima `chiave-posta.key`: viene ripresa da sola,
+quindi la password della posta già salvata continua a funzionare).
+
+## Nel codice
+
+```
+src/servizi/cifratura.js    la chiave e la cifratura (testi e file)
+src/auth/totp.js            i codici a 6 cifre, il QR code, i codici di riserva
+src/auth/due-passaggi.js    attivare, verificare, togliere; «ricorda questo PC»
+src/auth/sessioni.js        sessioniAperte, chiudiAltreSessioni, chiusaAltrove
+src/routes/accesso.js       /login → /login/codice → /login/conferma
+src/views/due-passaggi.js   le pagine del profilo
+src/servizi/backup.js       backup cifrati
+test/accesso-sicuro.test.js
+```

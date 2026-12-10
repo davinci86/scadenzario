@@ -3,9 +3,10 @@
 // Questo codice gira nel browser, non sul server. Fa tre cose:
 //  1. mostra solo i campi che servono per il tipo e l'atto scelti
 //  2. chiede al server il calcolo del termine e lo mostra in anteprima
-//  3. tiene coerenti squadra e referente
-//  4. propone la squadra predefinita della categoria (finché non la
-//     cambi tu: da quel momento la tua scelta non viene più toccata)
+//  3. mostra gli incarichi giusti per il tipo (tre per scadenze e
+//     adempimenti, uno per le udienze)
+//  4. mette negli incarichi le persone decise dal catalogo per l'atto
+//     (finché non li cambi tu: da quel momento decidi tu)
 // È una funzione perché il modulo può comparire due volte in modi
 // diversi: nella finestra sovrapposta (pannelli.js) o in una pagina sola.
 // Se JavaScript fosse spento, il modulo funziona lo stesso.
@@ -92,75 +93,58 @@ function avviaModuloNuova(modulo) {
     box.append(riga1, riga2);
   }
 
-  // ── La squadra predefinita della categoria ──
-  const squadre = JSON.parse(modulo.dataset.squadre || "{}");
-  const daCategoria = modulo.querySelector("input[name=squadra_da_categoria]");
-  const nota = $("nota-squadra");
-  const categoriaScelta = () => $("categoria").value;
+  // ── Gli incarichi ──
+  const toccati = modulo.querySelector("input[name=incarichi_toccati]");
+  const notaIncarichi = $("nota-incarichi");
 
-  function proponiSquadra() {
-    const materia = categoriaScelta();
-    const predefinita = squadre[materia];
-    if (daCategoria.value === "1" && predefinita) {
-      // Spunta la squadra della categoria e il suo referente
-      for (const c of modulo.querySelectorAll("input[name=squadra]")) c.checked = predefinita.utenti.includes(Number(c.value));
-      for (const r of modulo.querySelectorAll("input[name=referente]")) r.checked = Number(r.value) === predefinita.referente;
+  function proponiIncarichi() {
+    const udienza = tipoScelto() === "udienza";
+    // Quali incarichi si vedono: le udienze ne hanno uno solo
+    for (const blocco of modulo.querySelectorAll(".incarico")) {
+      const perUdienza = blocco.dataset.compito === "udienza";
+      blocco.hidden = udienza !== perUdienza;
+      blocco.querySelector("select").disabled = blocco.hidden; // i campi nascosti non si inviano
     }
-    aggiornaNotaSquadra();
-  }
-
-  function aggiornaNotaSquadra() {
-    const materia = categoriaScelta();
-    const predefinita = squadre[materia];
-    nota.replaceChildren();
-    if (!materia) { nota.hidden = true; return; }
-    nota.hidden = false;
-    if (daCategoria.value === "0") {
-      nota.append("Scelta a mano. ");
-      if (predefinita?.utenti.length) {
+    const opzione = $("atto").selectedOptions[0];
+    const dalCatalogo = !udienza && opzione?.dataset.tipo;
+    if (toccati.value !== "1") {
+      for (const compito of ["redattore", "correttore", "deposito"]) {
+        $("incarico_" + compito).value = dalCatalogo ? opzione.dataset[compito] || "" : "";
+      }
+    }
+    notaIncarichi.replaceChildren();
+    if (toccati.value === "1") {
+      notaIncarichi.append("Scelti a mano. ");
+      if (dalCatalogo) {
         const ripristina = document.createElement("button");
         ripristina.type = "button";
         ripristina.className = "link";
-        ripristina.textContent = `Usa la squadra della categoria «${materia}»`;
-        ripristina.addEventListener("click", () => { daCategoria.value = "1"; proponiSquadra(); });
-        nota.append(ripristina);
+        ripristina.textContent = "Rimetti quelli del catalogo";
+        ripristina.addEventListener("click", () => { toccati.value = "0"; proponiIncarichi(); });
+        notaIncarichi.append(ripristina);
       }
-    } else if (predefinita?.utenti.length) {
-      nota.append(`Proposta dalla categoria «${materia}»: puoi cambiarla prima di inserire.`);
+    } else if (dalCatalogo) {
+      notaIncarichi.append(`Proposti dal catalogo per «${opzione.textContent}»: puoi cambiarli prima di inserire.`);
+    } else if (udienza) {
+      notaIncarichi.append("Scegli chi segue l'udienza, oppure lasciala da assegnare.");
     } else {
-      nota.append(`La categoria «${materia}» non ha una squadra predefinita: se non scegli nessuno resterà da assegnare.`);
-    }
-  }
-
-  // Squadra e referente sempre coerenti
-  function sistemaReferente(evento) {
-    const spuntati = [...modulo.querySelectorAll("input[name=squadra]:checked")].map((c) => c.value);
-    const referenti = [...modulo.querySelectorAll("input[name=referente]")];
-    if (evento.target.name === "referente") {
-      modulo.querySelector(`input[name=squadra][value="${evento.target.value}"]`).checked = true;
-      return;
-    }
-    if (!spuntati.length) referenti.forEach((r) => (r.checked = false));
-    else if (!referenti.some((r) => r.checked && spuntati.includes(r.value))) {
-      referenti.forEach((r) => (r.checked = r.value === spuntati[0]));
+      notaIncarichi.append("Atto fuori catalogo: scegli tu le persone, oppure lasciale da assegnare.");
     }
   }
 
   modulo.addEventListener("change", (evento) => {
-    if (["squadra", "referente"].includes(evento.target.name)) {
-      daCategoria.value = "0"; // l'hai toccata tu: da qui in poi decidi tu
-      aggiornaNotaSquadra();
-      return sistemaReferente(evento);
+    if (evento.target.name?.startsWith("incarico_")) {
+      toccati.value = "1"; // l'hai toccato tu: da qui in poi decidi tu
+      return proponiIncarichi();
     }
     if (evento.target.id === "attivita") return;
     aggiornaCampi();
-    // Cambiando tipo, atto o categoria si ripropone la squadra (se non l'hai scelta tu)
-    if (["tipo", "atto", "categoria"].includes(evento.target.name)) proponiSquadra();
+    if (["tipo", "atto"].includes(evento.target.name)) proponiIncarichi();
   });
   $("attivita").addEventListener("input", (e) => (e.target.dataset.automatica = "0"));
   $("data_evento").addEventListener("input", aggiornaAnteprima);
   aggiornaCampi();
-  aggiornaNotaSquadra(); // all'apertura non si spunta niente: solo la nota
+  proponiIncarichi();
   // Il campo disabilitato non verrebbe inviato: prima di inviare lo riabilitiamo
   modulo.addEventListener("submit", () => { $("categoria").disabled = false; });
 }

@@ -10,6 +10,7 @@ const { calcolaTermine } = require("../src/dominio/termini");
 
 const id = (db, nomeUtente) => db.prepare("SELECT id FROM utenti WHERE nome_utente = ?").get(nomeUtente).id;
 const scadenza = (db, cliente) => db.prepare("SELECT * FROM scadenze WHERE cliente = ? ORDER BY id DESC").get(cliente);
+const incaricoDi = (db, sid, compito) => db.prepare("SELECT utente_id FROM incarichi WHERE scadenza_id = ? AND compito = ?").get(sid, compito)?.utente_id ?? null;
 const squadraDi = (db, sid) => db.prepare("SELECT utente_id FROM squadre WHERE scadenza_id = ? ORDER BY utente_id").all(sid).map((r) => r.utente_id);
 
 test("un Editor inserisce una scadenza scegliendo l'atto: la data la calcola l'app", async (t) => {
@@ -19,7 +20,7 @@ test("un Editor inserisce una scadenza scegliendo l'atto: la data la calcola l'a
 
   const r = await invia(indirizzo, "/scadenze", cookie, [
     ["tipo", "scadenza"], ["atto", String(atto.id)], ["cliente", "Prova Cliente"], ["attivita", ""],
-    ["data_evento", "2026-07-20"], ["squadra", String(id(db, "g.esposito"))], ["referente", String(id(db, "g.esposito"))],
+    ["data_evento", "2026-07-20"], ["incarico_redattore", String(id(db, "g.esposito"))], ["incarichi_toccati", "1"],
   ]);
   assert.equal(r.status, 302);
 
@@ -27,7 +28,7 @@ test("un Editor inserisce una scadenza scegliendo l'atto: la data la calcola l'a
   const atteso = calcolaTermine("2026-07-20", { giorni: 60, direzione: "avanti", sospensioneFeriale: true, spostaGiornoUtile: true }).data;
   assert.equal(s.data, atteso);
   assert.equal(s.attivita, "Ricorso al TAR"); // compilata con il nome dell'atto
-  assert.equal(s.referente_id, id(db, "g.esposito"));
+  assert.equal(incaricoDi(db, s.id, "redattore"), id(db, "g.esposito"));
   assert.equal(s.da_verificare, 0);
 });
 
@@ -79,10 +80,10 @@ test("un Utente (ruolo base) non può inserire scadenze", async (t) => {
   assert.equal(r.status, 403);
 });
 
-test("un Utente (ruolo base) cambia lo stato solo delle scadenze in cui è coinvolto", async (t) => {
+test("un Utente (ruolo base) cambia lo stato solo delle scadenze in cui ha un incarico", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "m.deluca");
-  const sua = scadenza(db, "Kone Ibrahim");     // De Luca è nella squadra
+  const sua = scadenza(db, "Kone Ibrahim");     // De Luca è il redattore
   const altrui = scadenza(db, "Bianchi Laura"); // De Luca non c'è
 
   await invia(indirizzo, `/scadenze/${sua.id}/stato`, cookie, [["stato", "Da depositare"]]);
@@ -126,25 +127,44 @@ test("un Utente (ruolo base) non può correggere le date", async (t) => {
   assert.equal(r.status, 403);
 });
 
-test("assegnare una scadenza senza squadra: la prima persona diventa referente", async (t) => {
+test("Admin ed Editor affidano un incarico a una scadenza da assegnare: la persona viene avvisata", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "d.carlomusto");
   const s = scadenza(db, "Traoré Moussa");
   assert.deepEqual(squadraDi(db, s.id), []);
-  await invia(indirizzo, `/scadenze/${s.id}/squadra`, cookie, [["utente", String(id(db, "g.esposito"))]]);
+  await invia(indirizzo, `/scadenze/${s.id}/incarico`, cookie, [["compito", "redattore"], ["utente", String(id(db, "g.esposito"))]]);
+  assert.equal(incaricoDi(db, s.id, "redattore"), id(db, "g.esposito"));
   assert.deepEqual(squadraDi(db, s.id), [id(db, "g.esposito")]);
-  assert.equal(scadenza(db, "Traoré Moussa").referente_id, id(db, "g.esposito"));
+  // È «Da iniziare»: tocca al redattore
+  assert.match(db.prepare("SELECT testo FROM notifiche WHERE utente_id = ? AND scadenza_id = ?").get(id(db, "g.esposito"), s.id).testo,
+    /affidato l'incarico: redattore · tocca a te: preparare la bozza/);
+  assert.ok(db.prepare("SELECT 1 FROM storico WHERE scadenza_id = ? AND testo = 'Redattore: nessuno → Avv. Giulia Esposito'").get(s.id));
 });
 
-test("togliendo il referente, il ruolo passa a un altro della squadra", async (t) => {
+test("togliendo una persona da un incarico, quell'incarico torna da assegnare", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "d.carlomusto");
-  const s = scadenza(db, "Kone Ibrahim"); // referente De Luca, squadra Carlomusto + De Luca
-  await invia(indirizzo, `/scadenze/${s.id}/squadra/togli`, cookie, [["utente", String(id(db, "m.deluca"))]]);
-  assert.equal(scadenza(db, "Kone Ibrahim").referente_id, id(db, "d.carlomusto"));
+  const s = scadenza(db, "Kone Ibrahim"); // Da correggere: correttore Migliaccio
+  await invia(indirizzo, `/scadenze/${s.id}/incarico`, cookie, [["compito", "correttore"], ["utente", ""]]);
+  assert.equal(incaricoDi(db, s.id, "correttore"), null);
+  assert.ok(!squadraDi(db, s.id).includes(id(db, "l.migliaccio")));
+  const html = await (await apri(indirizzo, "/scadenzario?persona=nessuno", cookie)).text();
+  assert.match(html, /Kone Ibrahim/); // manca chi è di turno
+  // Il precedente correttore viene avvisato
+  assert.ok(db.prepare("SELECT 1 FROM notifiche WHERE utente_id = ? AND scadenza_id = ? AND testo LIKE '%il tuo incarico: correttore'")
+    .get(id(db, "l.migliaccio"), s.id));
 });
 
-test("rinviare un'udienza crea la nuova udienza con la stessa squadra", async (t) => {
+test("un Utente non può cambiare chi ha un incarico", async (t) => {
+  const { db, indirizzo } = await avviaApp(t, { conDati: true });
+  const { cookie } = await accedi(indirizzo, "m.deluca");
+  const s = scadenza(db, "Kone Ibrahim"); // De Luca è il redattore
+  const r = await invia(indirizzo, `/scadenze/${s.id}/incarico`, cookie, [["compito", "correttore"], ["utente", String(id(db, "m.deluca"))]]);
+  assert.equal(r.status, 403);
+  assert.equal(incaricoDi(db, s.id, "correttore"), id(db, "l.migliaccio"));
+});
+
+test("rinviare un'udienza crea la nuova udienza con la stessa persona incaricata", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "g.esposito");
   const vecchia = scadenza(db, "Diallo Fatou");
@@ -168,7 +188,7 @@ test("ricalcolare dalla decorrenza applica la regola del catalogo e toglie la co
   assert.equal(dopo.data, "2026-11-30");
 });
 
-test("il filtro 'Da assegnare' mostra solo le scadenze senza squadra", async (t) => {
+test("il filtro 'Da assegnare' mostra le scadenze dove manca chi è di turno", async (t) => {
   const { indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "d.carlomusto");
   const html = await (await apri(indirizzo, "/scadenzario?persona=nessuno", cookie)).text();

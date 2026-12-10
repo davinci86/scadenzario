@@ -1,9 +1,12 @@
 // La pagina di accesso.
 const { esc, layout } = require("./html");
+const { MINIMO, MASSIMO, regoleInHtml } = require("../auth/regole-password");
 
-function paginaLogin({ errore = "", nomeUtente = "", scaduta = false, fatto = "" } = {}) {
+function paginaLogin({ errore = "", nomeUtente = "", scaduta = false, altrove = false, fatto = "" } = {}) {
   const avviso = errore
     ? `<p class="errore" role="alert">${esc(errore)}</p>`
+    : altrove
+      ? `<p class="avviso">La tua connessione è stata chiusa perché sei entrato da un altro computer. Se non sei stato tu, cambia subito la password e avvisa l'Admin.</p>`
     : scaduta
       ? `<p class="avviso">La sessione è scaduta per inattività. Accedi di nuovo.</p>`
       : fatto
@@ -35,7 +38,7 @@ function paginaLogin({ errore = "", nomeUtente = "", scaduta = false, fatto = ""
 // ── Password dimenticata ──
 // Le due pagine sono fuori dall'app (nessuno ha ancora fatto l'accesso),
 // con la stessa cornice del login.
-const cornice = (titolo, contenuto) => layout({ titolo, contenuto: `
+const cornice = (titolo, contenuto, script = []) => layout({ titolo, script, contenuto: `
 <div class="login">
   <div class="scheda">
     <div class="marchio">Scadenzario</div>
@@ -75,12 +78,46 @@ function paginaCodice({ nomeUtente = "", errore = "", inviato = false, minuti = 
       <label for="codice">Codice ricevuto per email</label>
       <input id="codice" name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" required${nomeUtente ? " autofocus" : ""}>
       <label for="nuova">Nuova password</label>
-      <input id="nuova" name="nuova" type="password" autocomplete="new-password" required>
+      <input id="nuova" name="nuova" type="password" autocomplete="new-password" required minlength="${MINIMO}" maxlength="${MASSIMO}" data-regole>
+      ${regoleInHtml()}
       <label for="conferma">Ripeti la nuova password</label>
-      <input id="conferma" name="conferma" type="password" autocomplete="new-password" required>
+      <input id="conferma" name="conferma" type="password" autocomplete="new-password" required minlength="${MINIMO}" maxlength="${MASSIMO}">
       <button class="btn pri" type="submit">Salva la nuova password</button>
     </form>
-    <p class="nota">Il codice non è arrivato? <a href="/password-dimenticata">Chiedine uno nuovo</a> oppure chiedi all'Admin una password provvisoria.</p>`);
+    <p class="nota">Il codice non è arrivato? <a href="/password-dimenticata">Chiedine uno nuovo</a> oppure chiedi all'Admin una password provvisoria.</p>`,
+    ["password.js"]);
 }
 
-module.exports = { paginaLogin, paginaRichiestaCodice, paginaCodice };
+// ── Verifica in due passaggi: il codice del telefono ──
+function paginaCodiceTelefono({ attesa, errore = "" }) {
+  return cornice("Verifica in due passaggi", `
+    <h1>Codice dal telefono</h1>
+    <p class="nota">Apri l'app di autenticazione sul telefono (es. Google o Microsoft Authenticator) e scrivi il codice di 6 cifre di «Scadenzario».</p>
+    ${errore ? `<p class="errore" role="alert">${esc(errore)}</p>` : ""}
+    <form method="post" action="/login/codice" class="modulo" autocomplete="off">
+      <input type="hidden" name="attesa" value="${esc(attesa)}">
+      <label for="codice">Codice</label>
+      <input id="codice" name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required autofocus>
+      <label class="radio"><input type="checkbox" name="ricorda" value="1"><span>Ricorda questo PC per 30 giorni (solo sul tuo PC, non su quelli condivisi)</span></label>
+      <button class="btn pri" type="submit">Entra</button>
+    </form>
+    <p class="nota">Non hai il telefono? Scrivi uno dei <b>codici di riserva</b> (es. abcd-2345). Se non li hai, chiedi all'Admin.</p>`);
+}
+
+// ── Una sola connessione: sei già collegato altrove ──
+function paginaAltraConnessione({ attesa, dal, ultima }) {
+  const ora = (ms) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  return cornice("Sei già collegato", `
+    <h1>Sei già collegato da un altro computer</h1>
+    <p>Risulti collegato dalle <b>${ora(dal)}</b> (ultima attività alle <b>${ora(ultima)}</b>).
+      Si può essere collegati da un solo computer alla volta.</p>
+    <p class="nota">Se continui, l'altra connessione si chiude: chi è davanti a quel computer dovrà rientrare con la password.
+      Se non eri tu, continua e poi cambia subito la password.</p>
+    <form method="post" action="/login/conferma" class="modulo">
+      <input type="hidden" name="attesa" value="${esc(attesa)}">
+      <button class="btn pri" type="submit">Chiudi l'altra connessione ed entra qui</button>
+    </form>
+    <p><a href="/login">Annulla</a></p>`);
+}
+
+module.exports = { paginaLogin, paginaRichiestaCodice, paginaCodice, paginaCodiceTelefono, paginaAltraConnessione };

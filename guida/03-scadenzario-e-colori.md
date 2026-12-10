@@ -9,8 +9,8 @@ Lo Scadenzario è la tabella di tutto lo studio, impaginata come il foglio Word 
 - **Udienza**: un appuntamento in tribunale, con data e ora.
 
 # Gli stati e i colori
-Lo stato dice a che punto è il lavoro e colora la riga, come l'evidenziatore su Word.
-- Scadenze: Da iniziare (bianco), In elaborazione (giallo), Da correggere (turchese), Da depositare (rosa), **Depositato** (verde).
+Lo stato dice a che punto è il lavoro, **di chi è il turno** e colora la riga, come l'evidenziatore su Word.
+- Scadenze: Da iniziare (bianco) e In elaborazione (giallo) → tocca al redattore; Da correggere (turchese) → al correttore; Da depositare (rosa) → a chi deposita; **Depositato** (verde).
 - Adempimenti: Da iniziare, In elaborazione (giallo), **Completato** (verde).
 - Udienze: Da preparare, In preparazione (giallo), Pronta (rosa), **Tenuta** (verde), **Rinviata** (grigio).
 
@@ -19,7 +19,10 @@ Gli stati in grassetto **chiudono** l'attività: esce dalla tabella e non manda 
 > I colori sono provvisori: si possono adattare a quelli che lo studio usa oggi.
 
 # Cercare e filtrare
-In alto puoi cercare per cliente, attività, ufficio o fascicolo, e filtrare per tipo, stato o persona. Con «Nessuno» nel filtro persona vedi le attività ancora da assegnare.
+In alto puoi cercare per cliente, attività, ufficio o fascicolo, e filtrare per tipo, stato o persona (vedi le attività in cui quella persona ha un incarico). Con «Nessuno» vedi quelle **da assegnare**: manca chi deve fare il prossimo passo.
+
+# La colonna «Chi se ne occupa»
+Le iniziali dicono l'incarico: **R** redattore, **C** correttore, **D** deposito (**U** per chi segue l'udienza). In grassetto chi è di turno; «?» dove manca qualcuno. Es. «R Rossi · **C Bianchi** · D Verdi»: la bozza è da correggere e tocca a Bianchi.
 
 # La colonna «Mancano»
 Dice quanti giorni restano: in rosso le scadute, in arancione quelle vicine.

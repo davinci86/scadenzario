@@ -8,7 +8,12 @@
 // Dopo ogni copia controlliamo che il file sia integro (integrity_check),
 // poi lo comprimiamo (gzip, già incluso in Node): un database si riduce
 // di circa il 90%. Un anno di lavoro dello studio ≈ 2,5 MB, compresso ≈ 0,2 MB.
-// I file .db.gz si aprono anche con 7-Zip, se un giorno servisse.
+//
+// Infine lo CIFRIAMO (AES-256, vedi servizi/cifratura.js): il file
+// .db.gz.cifrato, copiato sul NAS o su una chiavetta, senza la chiave
+// non si apre. La chiave sta solo sul server: per questo va conservata
+// anche fuori (pagina Backup → «Chiave di cifratura»).
+// I backup fatti prima, .db.gz senza cifratura, si possono ancora usare.
 //
 // I backup "a strati" decisi insieme:
 //   auto           entro 10 minuti da una modifica
@@ -31,7 +36,8 @@ const { DatabaseSync } = require("node:sqlite");
 const config = require("../config");
 const { registra } = require("../db/registro");
 const { inTransazione } = require("../db/scadenze");
-const { tabelleDeiDati } = require("../db/database");
+const { cifraFile, decifraFile } = require("./cifratura");
+const { tabelleDeiDati, migraIncarichi } = require("../db/database");
 
 const TIPI = {
   auto: "Automatico",
@@ -41,9 +47,9 @@ const TIPI = {
   "prima-del-ripristino": "Prima di un ripristino",
   "prima-di-modifica": "Prima di una modifica dei termini",
 };
-// Il nome del file dice tutto: scadenzario_2026-10-16_14-30-00_auto.db.gz
+// Il nome del file dice tutto: scadenzario_2026-10-16_14-30-00_auto.db.gz.cifrato
 // (Se due backup cadono nello stesso secondo, il secondo nome ha anche i millesimi.)
-const NOME = /^scadenzario_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(?:-(\d{3}))?_([a-z-]+)\.db\.gz$/;
+const NOME = /^scadenzario_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(?:-(\d{3}))?_([a-z-]+)\.db\.gz(\.cifrato)?$/;
 
 // Lo stato in memoria (si azzera se il server riparte: va bene così)
 const stato = {
@@ -59,7 +65,7 @@ const sqlStringa = (testo) => `'${String(testo).replaceAll("'", "''")}'`;
 
 function nomeFile(tipo, d = new Date(), millesimi = false) {
   const ms = millesimi ? `-${String(d.getMilliseconds()).padStart(3, "0")}` : "";
-  return `scadenzario_${giornoDi(d)}_${due(d.getHours())}-${due(d.getMinutes())}-${due(d.getSeconds())}${ms}_${tipo}.db.gz`;
+  return `scadenzario_${giornoDi(d)}_${due(d.getHours())}-${due(d.getMinutes())}-${due(d.getSeconds())}${ms}_${tipo}.db.gz.cifrato`;
 }
 
 // Legge il nome di un file di backup. Restituisce null se non è un backup.
@@ -67,7 +73,7 @@ function leggiNome(nome) {
   const m = NOME.exec(nome);
   if (!m || !TIPI[m[8]]) return null;
   const quando = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], +(m[7] ?? 0));
-  return { nome, tipo: m[8], quando, giorno: `${m[1]}-${m[2]}-${m[3]}` };
+  return { nome, tipo: m[8], quando, giorno: `${m[1]}-${m[2]}-${m[3]}`, cifrato: !!m[9] };
 }
 
 // Un file di backup è integro? (Lo apriamo in sola lettura e lo facciamo controllare a SQLite)
@@ -85,7 +91,8 @@ function controllaIntegrita(file) {
 // temporaneo accanto ai backup; "usa" riceve il percorso, poi il file si cancella.
 function conBackupAperto(nome, usa) {
   const temp = path.join(config.backup.cartella, `_in-uso-${process.pid}-${Date.now()}.db`);
-  fs.writeFileSync(temp, zlib.gunzipSync(fs.readFileSync(path.join(config.backup.cartella, nome))));
+  const letto = fs.readFileSync(path.join(config.backup.cartella, nome));
+  fs.writeFileSync(temp, zlib.gunzipSync(nome.endsWith(".cifrato") ? decifraFile(letto) : letto));
   try { return usa(temp); } finally { fs.rmSync(temp, { force: true }); }
 }
 
@@ -141,13 +148,14 @@ function faiBackup(db, { tipo = "manuale", autore = null } = {}) {
   if (fs.existsSync(path.join(cartella, nome))) nome = nomeFile(tipo, adesso, true); // stesso secondo: aggiungiamo i millesimi
   const finale = path.join(cartella, nome);
 
-  const temp = finale.replace(/\.gz$/, ".parziale");
+  const temp = finale.replace(/\.db\.gz\.cifrato$/, ".db.parziale");
   fs.rmSync(temp, { force: true });
   const contatoreOra = contatore(db);
   try {
     db.exec(`VACUUM INTO ${sqlStringa(temp)}`); // 1. la copia
     controllaIntegrita(temp);                   // 2. il controllo
-    fs.writeFileSync(finale + ".parziale", zlib.gzipSync(fs.readFileSync(temp), { level: 9 })); // 3. la compressione
+    const compresso = zlib.gzipSync(fs.readFileSync(temp), { level: 9 });         // 3. la compressione
+    fs.writeFileSync(finale + ".parziale", cifraFile(compresso));                 // 4. la cifratura
     fs.renameSync(finale + ".parziale", finale);
   } finally {
     fs.rmSync(temp, { force: true });
@@ -242,10 +250,14 @@ function conteggi(db) {
 function conteggiDelBackup(nome) {
   const b = leggiNome(String(nome));
   if (!b || !fs.existsSync(path.join(config.backup.cartella, b.nome))) return null;
-  return conBackupAperto(b.nome, (file) => {
-    const copia = new DatabaseSync(file, { readOnly: true });
-    try { return conteggi(copia); } finally { copia.close(); }
-  });
+  try {
+    return conBackupAperto(b.nome, (file) => {
+      const copia = new DatabaseSync(file, { readOnly: true });
+      try { return conteggi(copia); } finally { copia.close(); }
+    });
+  } catch (errore) {
+    return { errore: errore.message };
+  }
 }
 
 // ── Ripristinare un backup ───────────────────────────────────
@@ -253,7 +265,11 @@ function conteggiDelBackup(nome) {
 function ripristina(db, nome, { admin, sessioneAdmin }) {
   const b = leggiNome(String(nome));  // solo nomi "nostri": niente percorsi strani
   if (!b || !fs.existsSync(path.join(config.backup.cartella, b.nome))) return "Backup non trovato.";
-  return conBackupAperto(b.nome, (file) => ripristinaDaFile(db, file, b, { admin, sessioneAdmin }));
+  try {
+    return conBackupAperto(b.nome, (file) => ripristinaDaFile(db, file, b, { admin, sessioneAdmin }));
+  } catch (errore) {
+    return `Questo backup non si può aprire: ${errore.message}.`;
+  }
 }
 
 function ripristinaDaFile(db, file, b, { admin, sessioneAdmin }) {
@@ -295,7 +311,9 @@ function ripristinaDaFile(db, file, b, { admin, sessioneAdmin }) {
     db.exec("PRAGMA foreign_keys = ON");
   }
 
-  // 3. Dopo un ripristino il prossimo backup automatico deve partire
+  // 3. Un backup di prima degli incarichi ha solo le "squadre": le trasformiamo
+  migraIncarichi(db);
+  // 4. Dopo un ripristino il prossimo backup automatico deve partire
   stato.ultimoContatore = null;
   registra(db, admin.id, "Backup", `Ripristinato il backup del ${b.quando.toLocaleString("it-IT")} (${b.nome}). ` +
     `Prima è stata salvata una copia: ${prima.nome}`);

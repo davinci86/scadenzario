@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────
 // IL DETTAGLIO DI UNA SCADENZA
-// A sinistra il lavoro di tutti i giorni (stato, squadra, note, storico).
+// A sinistra il lavoro di tutti i giorni (stato, incarichi, note, storico).
 // A destra i dati e gli strumenti riservati ad Admin ed Editor.
 // Ogni pulsante è un piccolo modulo che invia una richiesta POST:
 // il server ricontrolla sempre i permessi, qualunque cosa mostri la pagina.
@@ -11,6 +11,7 @@ const { formatta, formattaMomento } = require("../dominio/date");
 const { puoModificare, puoLavorare, eAdmin } = require("../auth/regole");
 const { mancano, campione } = require("./scadenze-comuni");
 const { aiuto } = require("./aiuti");
+const { COMPITI } = require("../dominio/incarichi");
 
 // Il contenuto del dettaglio, senza la cornice della pagina.
 // Si usa sia nella pagina intera sia nel pannello laterale.
@@ -18,8 +19,6 @@ function contenutoScadenza(utente, s, { atto, rinvio, storico, utenti, errore })
   const lavora = puoLavorare(s, utente);
   const modifica = puoModificare(utente);
   const url = `/scadenze/${s.id}`;
-  const fuori = utenti.filter((u) => !s.squadra.some((p) => p.id === u.id));
-  const nessuno = s.squadra.length === 0;
 
   // ── Avvisi in cima ──
   const avvisi = [
@@ -45,23 +44,34 @@ function contenutoScadenza(utente, s, { atto, rinvio, storico, utenti, errore })
   </form>` : ""}
 </section>`;
 
-  // ── Squadra ──
+  // ── Chi se ne occupa: gli incarichi ──
+  // Per ogni incarico: la persona, «di turno» se tocca a lei, e (per Admin ed Editor) il menu per cambiarla.
+  const iniziali = (nome) => nome.replace(/^(Avv\.|Dott\.)\s*/, "").split(" ").map((x) => x[0]).slice(0, 2).join("");
+  const rigaIncarico = ([compito, p]) => {
+    const diTurno = s.turno === compito;
+    return `
+    <li class="incarico-riga${diTurno ? " di-turno" : ""}">
+      <span class="av">${p ? esc(iniziali(p.nome)) : "?"}</span>
+      <span class="chi"><span class="tenue">${COMPITI[compito].nome} · ${COMPITI[compito].spiega}</span>
+        <b>${p ? esc(p.nome) : "Da assegnare"}</b>${p && !p.attivo ? ` <span class="etichetta">disattivato</span>` : ""}
+        ${diTurno ? `<span class="etichetta attenzione">${p?.id === utente.id ? "Tocca a te" : "Di turno"}</span>` : ""}</span>
+      ${modifica ? `
+      <form method="post" action="${url}/incarico" class="in-linea cambia-incarico">
+        <input type="hidden" name="compito" value="${compito}">
+        <select name="utente" aria-label="Cambia ${COMPITI[compito].nome.toLowerCase()}">
+          <option value="">— nessuno —</option>
+          ${utenti.map((u) => `<option value="${u.id}"${p?.id === u.id ? " selected" : ""}>${esc(u.nome)}</option>`).join("")}
+        </select>
+        <button class="btn piccolo">Cambia</button>
+      </form>` : ""}
+    </li>`;
+  };
+  const daAssegnare = s.turno && !s.diTurno?.attivo;
   const blocoSquadra = `
 <section class="pannello">
-  <h2>Chi se ne occupa ${aiuto("squadraScheda")}</h2>
-  ${nessuno ? `<p class="avviso"><b>Non ancora assegnata.</b> Finché non la assegni, i promemoria arriveranno ad Admin ed Editor.</p>` : ""}
-  <ul class="squadra">${s.squadra.map((p) => `
-    <li><span class="av">${esc(p.nome.replace(/^(Avv\.|Dott\.)\s*/, "").split(" ").map((x) => x[0]).slice(0, 2).join(""))}</span>
-      <span class="chi"><b>${esc(p.nome)}</b>${p.id === s.referente_id ? ` <span class="stella">★ referente</span>` : ""}<span class="tenue">${esc(p.titolo)}</span></span>
-      ${lavora && p.id !== s.referente_id ? `<form method="post" action="${url}/referente"><button class="btn piccolo" name="utente" value="${p.id}">Rendi referente</button></form>` : ""}
-      ${modifica ? `<form method="post" action="${url}/squadra/togli"><button class="btn piccolo pericolo" name="utente" value="${p.id}">Togli</button></form>` : ""}
-    </li>`).join("")}
-  </ul>
-  ${lavora && fuori.length ? `
-  <form method="post" action="${url}/squadra" class="in-linea">
-    <select name="utente" aria-label="Persona da coinvolgere">${fuori.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join("")}</select>
-    <button class="btn piccolo${nessuno ? " pri" : ""}">${nessuno ? "Assegna" : "Coinvolgi"}</button>
-  </form>` : ""}
+  <h2>Chi se ne occupa ${aiuto("incarichiScheda")}</h2>
+  ${daAssegnare ? `<p class="avviso"><b>Manca chi deve fare il prossimo passo</b> (${COMPITI[s.turno].nome.toLowerCase()}). Finché non lo assegni, i promemoria arrivano anche ad Admin ed Editor.</p>` : ""}
+  <ul class="squadra incarichi-scheda">${Object.entries(s.incarichi).map(rigaIncarico).join("")}</ul>
 </section>`;
 
   // ── Note e storico ──

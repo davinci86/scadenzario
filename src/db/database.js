@@ -71,6 +71,43 @@ function aggiornaTabelle(db) {
   )`);
   // Il tutorial: 1 = già visto (completato o saltato)
   aggiungi("utenti", "tutorial_visto", "INTEGER NOT NULL DEFAULT 0");
+  // Gli incarichi (redattore, correttore, deposito; per le udienze chi la segue).
+  // Sostituiscono la "squadra" con referente: vedi src/dominio/incarichi.js.
+  // La tabella squadre resta, ma ora è solo l'elenco delle persone con un incarico
+  // (la tiene aggiornata db/scadenze.js): serve a permessi, filtri e promemoria.
+  db.exec(`CREATE TABLE IF NOT EXISTS incarichi (
+      scadenza_id INTEGER NOT NULL REFERENCES scadenze(id),
+      compito     TEXT NOT NULL CHECK (compito IN ('redattore', 'correttore', 'deposito', 'udienza')),
+      utente_id   INTEGER NOT NULL REFERENCES utenti(id),
+      PRIMARY KEY (scadenza_id, compito)
+    )`);
+  // Le persone decise dal catalogo per ogni atto
+  aggiungi("atti", "redattore_id", "INTEGER REFERENCES utenti(id)");
+  aggiungi("atti", "correttore_id", "INTEGER REFERENCES utenti(id)");
+  aggiungi("atti", "deposito_id", "INTEGER REFERENCES utenti(id)");
+  migraIncarichi(db);
+  // Verifica in due passaggi (facoltativa, ognuno la attiva dal profilo). Vedi src/auth/due-passaggi.js.
+  aggiungi("utenti", "totp_attivo", "INTEGER NOT NULL DEFAULT 0");
+  aggiungi("utenti", "totp_segreto", "TEXT");        // cifrato
+  aggiungi("utenti", "totp_in_attesa", "TEXT");      // cifrato: durante l'attivazione
+  aggiungi("utenti", "totp_ultimo", "INTEGER NOT NULL DEFAULT 0"); // l'ultimo codice usato (non si riusa)
+  aggiungi("utenti", "totp_riserva", "TEXT");        // impronte dei codici di riserva (JSON)
+  // I PC su cui la persona ha scelto «ricorda questo PC per 30 giorni»
+  db.exec(`CREATE TABLE IF NOT EXISTS dispositivi_fidati (
+      token_hash TEXT PRIMARY KEY,
+      utente_id  INTEGER NOT NULL REFERENCES utenti(id),
+      scade      INTEGER NOT NULL
+    )`);
+  // Quando è stata scelta la password (per il cambio periodico). Chi non ce l'ha parte da oggi.
+  aggiungi("utenti", "password_cambiata", "INTEGER");
+  db.prepare("UPDATE utenti SET password_cambiata = ? WHERE password_cambiata IS NULL").run(Date.now());
+  // Le impronte delle ultime password, per non riusarle (mai le password vere)
+  db.exec(`CREATE TABLE IF NOT EXISTS password_precedenti (
+      id        INTEGER PRIMARY KEY,
+      utente_id INTEGER NOT NULL REFERENCES utenti(id),
+      hash      TEXT NOT NULL,
+      fino_al   INTEGER NOT NULL
+    )`);
   // L'elenco delle categorie: così una categoria esiste anche senza atti
   // (es. creata per le udienze). All'avvio si aggiungono quelle già in uso.
   db.exec(`CREATE TABLE IF NOT EXISTS categorie (nome TEXT PRIMARY KEY COLLATE NOCASE);
@@ -128,6 +165,39 @@ function aggiornaTabelle(db) {
   contaModifiche(db);
 }
 
+// ── Dalla squadra agli incarichi (una volta sola) ────────────
+// Le scadenze create prima avevano una squadra con un referente ★.
+// Le trasformiamo: il referente (o il primo) diventa redattore,
+// il secondo correttore, il terzo deposito; per le udienze il
+// referente segue l'udienza. Serve anche dopo il ripristino di un
+// backup fatto prima di questo cambiamento.
+function migraIncarichi(db) {
+  const daMigrare = db.prepare(
+    `SELECT DISTINCT s.id, s.tipo, s.referente_id FROM scadenze s JOIN squadre q ON q.scadenza_id = s.id
+      WHERE NOT EXISTS (SELECT 1 FROM incarichi i WHERE i.scadenza_id = s.id)`
+  ).all();
+  if (!daMigrare.length) return 0;
+  const persone = db.prepare("SELECT utente_id FROM squadre WHERE scadenza_id = ? ORDER BY utente_id");
+  const ins = db.prepare("INSERT OR IGNORE INTO incarichi (scadenza_id, compito, utente_id) VALUES (?, ?, ?)");
+  db.exec("BEGIN");
+  try {
+    for (const s of daMigrare) {
+      const ids = persone.all(s.id).map((r) => r.utente_id);
+      const ordine = [...new Set([s.referente_id, ...ids].filter((id) => ids.includes(id)))];
+      const compiti = s.tipo === "udienza" ? ["udienza"] : ["redattore", "correttore", "deposito"];
+      compiti.forEach((c, i) => { if (ordine[i]) ins.run(s.id, c, ordine[i]); });
+      // La squadra diventa: solo chi ha un incarico
+      db.prepare("DELETE FROM squadre WHERE scadenza_id = ? AND utente_id NOT IN (SELECT utente_id FROM incarichi WHERE scadenza_id = ?)")
+        .run(s.id, s.id);
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  return daMigrare.length;
+}
+
 // ── Il contatore delle modifiche (serve ai backup) ──────────
 // Un numero che sale di 1 a ogni modifica dei dati "veri" (scadenze,
 // utenti, fascicoli…). Lo fanno dei "trigger": piccole regole che SQLite
@@ -136,7 +206,7 @@ function aggiornaTabelle(db) {
 // backup: se è uguale, non è cambiato niente e il backup non serve.
 // Registro, sessioni, email in coda, presenze e impostazioni dei backup
 // non contano: non tornano indietro con un ripristino.
-const NON_NEI_BACKUP = ["registro", "sessioni", "email", "presenze", "modifiche", "impostazioni_backup", "impostazioni_posta", "recupero_password"];
+const NON_NEI_BACKUP = ["registro", "sessioni", "email", "presenze", "modifiche", "impostazioni_backup", "impostazioni_posta", "recupero_password", "dispositivi_fidati"];
 
 function contaModifiche(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS modifiche (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL);
@@ -221,7 +291,7 @@ function creaTabelle(db) {
       stato              TEXT NOT NULL,
       da_verificare      INTEGER NOT NULL DEFAULT 0,  -- 1 = atto fuori catalogo, deve controllare l'Admin
       correzione_manuale TEXT,                    -- il motivo, se la data è stata corretta a mano
-      referente_id       INTEGER REFERENCES utenti(id),
+      referente_id       INTEGER REFERENCES utenti(id),  -- non più usato: ora ci sono gli incarichi
       rinviata_a         INTEGER REFERENCES scadenze(id), -- per le udienze rinviate
       creata             INTEGER NOT NULL,
       creata_da          INTEGER REFERENCES utenti(id)
@@ -333,4 +403,4 @@ function creaTabelle(db) {
   `);
 }
 
-module.exports = { apriDatabase, tabelleDeiDati, NON_NEI_BACKUP };
+module.exports = { apriDatabase, tabelleDeiDati, NON_NEI_BACKUP, migraIncarichi };

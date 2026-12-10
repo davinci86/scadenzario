@@ -14,7 +14,10 @@ const VALORI = {
   promemoriaUdienzeOre: { iniziale: () => config.promemoriaUdienzeOre, nome: "Promemoria per le udienze (ore prima)" },
   terminiAltro: { iniziale: () => config.terminiAltro, nome: "Termini proposti per gli atti fuori catalogo (giorni)" },
   giorniFascicoloFuori: { iniziale: () => config.giorniFascicoloFuori, nome: "Fascicoli: promemoria dopo quanti giorni fuori archivio" },
+  // Impostazioni → Sicurezza
+  mesiCambioPassword: { iniziale: () => 0, nome: "Cambio periodico della password (mesi, 0 = mai)" },
 };
+const MESI_CAMBIO = { 0: "Mai", 6: "Ogni 6 mesi", 3: "Ogni 3 mesi" };
 
 function leggiImpostazioni(db) {
   const salvati = Object.fromEntries(db.prepare("SELECT chiave, valore FROM impostazioni").all().map((r) => [r.chiave, JSON.parse(r.valore)]));
@@ -54,4 +57,25 @@ function salvaImpostazioni(db, corpo, autore) {
   if (cambi.length) registra(db, autore, "Impostazioni", cambi.join(" · "));
 }
 
-module.exports = { VALORI, leggiImpostazioni, salvaImpostazioni, leggiLista };
+// Impostazioni → Sicurezza. Restituisce un testo d'errore, o niente.
+function salvaSicurezza(db, corpo, autore) {
+  const mesi = Number(corpo?.mesiCambioPassword);
+  if (!(mesi in MESI_CAMBIO)) return "Scegli ogni quanto cambiare la password.";
+  const prima = leggiImpostazioni(db).mesiCambioPassword;
+  if (mesi === prima) return "";
+  db.prepare("INSERT INTO impostazioni (chiave, valore) VALUES ('mesiCambioPassword', ?) ON CONFLICT (chiave) DO UPDATE SET valore = excluded.valore")
+    .run(JSON.stringify(mesi));
+  registra(db, autore, "Impostazioni", `Cambio periodico della password: ${MESI_CAMBIO[prima]} → ${MESI_CAMBIO[mesi]}`);
+  return "";
+}
+
+// La password scade? (data di scelta + mesi decisi dallo studio). null = non scade.
+function scadenzaPassword(db, cambiataIl) {
+  const mesi = leggiImpostazioni(db).mesiCambioPassword;
+  if (!mesi || !cambiataIl) return null;
+  const d = new Date(cambiataIl);
+  d.setMonth(d.getMonth() + mesi);
+  return d.getTime();
+}
+
+module.exports = { VALORI, MESI_CAMBIO, leggiImpostazioni, salvaImpostazioni, salvaSicurezza, scadenzaPassword, leggiLista };

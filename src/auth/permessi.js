@@ -4,7 +4,7 @@
 // pagina vera e propria. Funzionano come un portiere: controllano
 // chi sei e decidono se farti passare.
 // ─────────────────────────────────────────────────────────────
-const { leggiSessione, leggiCookie } = require("./sessioni");
+const { leggiSessione, leggiCookie, chiusaAltrove } = require("./sessioni");
 const { registraAttivita } = require("../db/presenze");
 const { paginaErrore } = require("../views/errore");
 const { paginaBloccata } = require("../views/blocco");
@@ -36,8 +36,10 @@ function fermaSeBloccata(req, res) {
 function richiediAccesso(req, res, next) {
   if (!req.utente) {
     if (vuoleJson(req)) return res.status(401).json({ uscito: true });
-    // Se aveva un cookie ma non vale più, la sessione è finita.
-    return res.redirect("/login" + (leggiCookie(req) ? "?scaduta=1" : ""));
+    // Se aveva un cookie ma non vale più, la sessione è finita
+    // (o è stata chiusa perché la persona è entrata da un altro computer).
+    const cookie = leggiCookie(req);
+    return res.redirect("/login" + (chiusaAltrove(cookie) ? "?altrove=1" : cookie ? "?scaduta=1" : ""));
   }
   if (fermaSeBloccata(req, res)) return;
   // Password provvisoria (data dall'Admin): prima di tutto se ne sceglie una propria

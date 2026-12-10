@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 const { esc, layout, RUOLI } = require("./html");
 const { formattaMomento } = require("../dominio/date");
+const { MINIMO, MASSIMO, regoleInHtml } = require("../auth/regole-password");
 
 const DESCRIZIONE_RUOLI = {
   admin: "Gestisce tutto: utenti, catalogo degli atti, verifiche dei termini. Di solito una sola persona.",
@@ -82,13 +83,14 @@ function paginaUtente(utente, persona, { valori, errori = [], fatto = "", aperte
     <input id="email" name="email" type="email" value="${v("email")}" maxlength="200" placeholder="nome@studio.it"></div>
   ${nuovo ? `
   <div class="campo"><label for="password">Password provvisoria</label>
-    <input id="password" name="password" type="text" required minlength="8" autocomplete="off" spellcheck="false">
-    <p class="nota">Almeno 8 caratteri. Comunicala di persona: al primo accesso dovrà sceglierne una sua.</p></div>` : ""}
+    <input id="password" name="password" type="text" required minlength="${MINIMO}" maxlength="${MASSIMO}" autocomplete="off" spellcheck="false" data-regole>
+    ${regoleInHtml()}
+    <p class="nota">Comunicala di persona: al primo accesso dovrà sceglierne una sua.</p></div>` : ""}
   <div class="azioni"><button class="btn pri">${nuovo ? "Crea l'utente" : "Salva le modifiche"}</button></div>
 </form>`;
 
   if (nuovo) {
-    return layout({ titolo: "Nuovo utente", utente, attiva: "utenti", contenuto: `
+    return layout({ titolo: "Nuovo utente", utente, attiva: "utenti", script: ["password.js"], contenuto: `
 <nav class="briciole"><a href="/admin/utenti"><span aria-hidden="true">←</span> Utenti</a></nav>
 <h1>Nuovo utente</h1>
 ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}</div>` : ""}
@@ -103,10 +105,18 @@ ${dati}` });
   ${bloccato ? `<form method="post" action="${url}/sblocca" class="spazio-sotto"><button class="btn piccolo">Sblocca l'accesso adesso</button></form>` : ""}
   <form method="post" action="${url}/password" class="modulo" data-nome="Password provvisoria">
     <label for="nuova-password">${io ? "Nuova password" : "Nuova password provvisoria"}</label>
-    <div class="in-linea"><input id="nuova-password" name="password" type="${io ? "password" : "text"}" required minlength="8" autocomplete="off" spellcheck="false">
+    <div class="in-linea"><input id="nuova-password" name="password" type="${io ? "password" : "text"}" required minlength="${MINIMO}" maxlength="${MASSIMO}" autocomplete="off" spellcheck="false" data-regole>
     <button class="btn piccolo">${io ? "Cambia" : "Imposta"}</button></div>
+    ${regoleInHtml()}
     <p class="nota">${io ? "Per la tua password puoi anche usare «Il mio profilo»." : "Per chi l'ha dimenticata. Le sue sessioni aperte si chiudono e al prossimo accesso dovrà sceglierne una sua."}</p>
   </form>
+  <p class="spazio-sopra">Verifica in due passaggi: ${persona.totp_attivo ? `<span class="etichetta ok">attiva</span>` : `<span class="etichetta">non attiva</span>`}</p>
+  ${persona.totp_attivo && !io ? `
+  <form method="post" action="${url}/due-passaggi/togli" class="modulo" data-nome="Togli la verifica in due passaggi">
+    <p class="nota">Solo se ha perso il telefono e i codici di riserva. Dopo, potrà riattivarla dal suo profilo.</p>
+    <label class="radio"><input type="checkbox" name="conferma" value="1" required><span>Ho verificato che è davvero lei/lui a chiederlo</span></label>
+    <button class="btn piccolo pericolo">Togli la verifica in due passaggi</button>
+  </form>` : ""}
 </section>`;
 
   const elencoAperte = aperte.length
@@ -118,21 +128,21 @@ ${dati}` });
   <h2>${persona.attivo ? "Disattiva" : "Riattiva"}</h2>
   ${persona.attivo
     ? `<p>Non potrà più entrare, ma resta nell'elenco e si può riattivare quando serve (es. un'assenza lunga). Non riceve promemoria.</p>
-       ${aperte.length ? `<p class="avviso">È nella squadra di <b>${aperte.length}</b> attività aperte: resta in squadra. Se non c'è nessun altro, i promemoria vanno ad Admin ed Editor. <a href="/scadenzario?persona=${persona.id}">Vedi le sue attività</a></p>` : ""}`
+       ${aperte.length ? `<p class="avviso">Ha un incarico in <b>${aperte.length}</b> attività aperte: lo mantiene finché non lo cambi. Dove è di turno, i promemoria arrivano ad Admin ed Editor come «Da assegnare». <a href="/scadenzario?persona=${persona.id}">Vedi le sue attività</a></p>` : ""}`
     : `<p>Potrà di nuovo entrare con la sua password.</p>`}
   <form method="post" action="${url}/attivo"><button class="btn${persona.attivo ? "" : " pri"}">${persona.attivo ? "Disattiva l'utente" : "Riattiva l'utente"}</button></form>
 </section>
 <section class="pannello zona-pericolo">
   <h2>Elimina</h2>
   <p>Per chi ha lasciato lo studio. Non potrà più entrare e sparisce dagli elenchi, ma <b>il suo nome resta</b> nello storico, nelle note e nel registro: si saprà sempre chi ha fatto cosa. Email e password vengono cancellate. <b>Non si può annullare.</b></p>
-  ${aperte.length ? `<p class="avviso">Verrà tolto dalla squadra di <b>${aperte.length}</b> attività aperte (lo storico lo annota). Quelle in cui resta senza nessuno diventano «Da assegnare».</p>${elencoAperte}` : ""}
+  ${aperte.length ? `<p class="avviso">Verrà tolto dagli incarichi di <b>${aperte.length}</b> attività aperte (lo storico lo annota): quegli incarichi resteranno da assegnare. Viene tolto anche dagli atti del catalogo in cui era indicato.</p>${elencoAperte}` : ""}
   <form method="post" action="${url}/elimina" class="modulo" data-nome="Elimina utente">
     <label class="radio"><input type="checkbox" name="conferma" value="1" required><span>Confermo: elimina <b>${esc(persona.nome)}</b></span></label>
     <div><button class="btn pericolo">Elimina l'utente</button></div>
   </form>
 </section>`;
 
-  return layout({ titolo: persona.nome, utente, attiva: "utenti", contenuto: `
+  return layout({ titolo: persona.nome, utente, attiva: "utenti", script: ["password.js"], contenuto: `
 <nav class="briciole"><a href="/admin/utenti"><span aria-hidden="true">←</span> Utenti</a></nav>
 <h1>${esc(persona.nome)}</h1>
 ${fatto ? `<p class="avviso">${esc(fatto)}</p>` : ""}
@@ -145,19 +155,21 @@ ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}
 
 // Ognuno cambia la propria password (obbligatorio se è provvisoria)
 function paginaPassword(utente, { errori = [] } = {}) {
-  return layout({ titolo: "Cambia la password", utente, attiva: "profilo", contenuto: `
+  return layout({ titolo: "Cambia la password", utente, attiva: "profilo", script: ["password.js"], contenuto: `
 ${utente.cambiaPassword ? "" : `<nav class="briciole"><a href="/profilo"><span aria-hidden="true">←</span> Il mio profilo</a></nav>`}
 <h1>${utente.cambiaPassword ? "Scegli la tua password" : "Cambia la password"}</h1>
-${utente.cambiaPassword ? `<p class="avviso">Stai usando una password provvisoria. Prima di continuare scegline una tua: la conoscerai solo tu.</p>` : ""}
+${utente.passwordScaduta ? `<p class="avviso">La tua password è scaduta: lo studio ha deciso di cambiarla periodicamente. Scegline una nuova per continuare.</p>`
+  : utente.cambiaPassword ? `<p class="avviso">Stai usando una password provvisoria. Prima di continuare scegline una tua: la conoscerai solo tu.</p>` : ""}
 ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}</div>` : ""}
 <form method="post" action="/profilo/password" class="pannello modulo-grande" data-nome="Cambio password">
   <div class="campo"><label for="attuale">Password attuale${utente.cambiaPassword ? " (quella provvisoria)" : ""}</label>
     <input id="attuale" name="attuale" type="password" required autocomplete="current-password"></div>
   <div class="campo"><label for="nuova">Nuova password</label>
-    <input id="nuova" name="nuova" type="password" required minlength="8" autocomplete="new-password">
-    <p class="nota">Almeno 8 caratteri. Meglio una frase facile da ricordare per te, es. «Caffè alle 8 in via Toledo».</p></div>
+    <input id="nuova" name="nuova" type="password" required minlength="${MINIMO}" maxlength="${MASSIMO}" autocomplete="new-password" data-regole>
+    ${regoleInHtml()}
+    <p class="nota">Meglio una frase facile da ricordare per te, es. «Caffè alle 8 in via Toledo!».</p></div>
   <div class="campo"><label for="conferma">Ripeti la nuova password</label>
-    <input id="conferma" name="conferma" type="password" required minlength="8" autocomplete="new-password"></div>
+    <input id="conferma" name="conferma" type="password" required minlength="${MINIMO}" maxlength="${MASSIMO}" autocomplete="new-password"></div>
   <div class="azioni"><button class="btn pri">Salva la password</button></div>
 </form>` });
 }

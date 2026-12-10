@@ -3,6 +3,8 @@
 // Una "rotta" collega un indirizzo a una funzione:
 //   GET  /login   → mostra la pagina di accesso
 //   POST /login   → controlla nome utente e password
+//   POST /login/codice    → il codice del telefono (se c'è la verifica in due passaggi)
+//   POST /login/conferma  → «sei già collegato altrove: chiudo l'altra connessione?»
 //   POST /logout  → chiude la sessione
 //   GET/POST /password-dimenticata         → chiede il codice per email
 //   GET/POST /password-dimenticata/codice  → codice + nuova password
@@ -11,20 +13,58 @@
 const express = require("express");
 const config = require("../config");
 const { verificaPassword, HASH_FINTO } = require("../auth/password");
+const crypto = require("node:crypto");
 const { creaSessione, chiudiSessione, leggiCookie, impostaCookie, cancellaCookie,
-  bloccaSessione, sbloccaSessione, sbloccoFallito } = require("../auth/sessioni");
+  bloccaSessione, sbloccaSessione, sbloccoFallito, sessioniAperte, chiudiAltreSessioni } = require("../auth/sessioni");
+const DP = require("../auth/due-passaggi");
 const { registraEntrata, registraUscita } = require("../db/presenze");
 const { paginaBloccata } = require("../views/blocco");
 const { registra } = require("../db/registro");
-const { paginaLogin, paginaRichiestaCodice, paginaCodice } = require("../views/login");
+const { paginaLogin, paginaRichiestaCodice, paginaCodice, paginaCodiceTelefono, paginaAltraConnessione } = require("../views/login");
 const R = require("../servizi/recupero");
+
+// ── I passaggi dell'accesso ─────────────────────────────────
+// Dopo la password giusta possono servire altri passaggi (il codice del
+// telefono, la conferma per chiudere l'altra connessione). Nel frattempo
+// la persona NON è ancora dentro: teniamo in memoria un "biglietto
+// d'attesa" che vale 5 minuti e serve solo per il passaggio successivo.
+const attese = new Map();
+const MINUTI_ATTESA = 5;
+function nuovaAttesa(utenteId, passo, extra = {}) {
+  const ora = Date.now();
+  for (const [k, a] of attese) if (a.scade < ora) attese.delete(k);
+  const token = crypto.randomBytes(24).toString("hex");
+  attese.set(token, { utenteId, passo, scade: ora + MINUTI_ATTESA * 60_000, tentativi: 0, ...extra });
+  return token;
+}
+function prendiAttesa(token, passo) {
+  const a = attese.get(String(token ?? ""));
+  if (!a || a.passo !== passo || a.scade < Date.now()) return null;
+  return a;
+}
 
 function rotteAccesso(db) {
   const router = express.Router();
 
+  // Ultimo passaggio: una sola connessione per persona, poi si entra.
+  // Se è già collegata altrove, prima chiediamo se chiudere l'altra connessione.
+  function entra(req, res, utente, { conferma = false } = {}) {
+    const aperte = sessioniAperte(db, utente.id);
+    if (aperte.length && !conferma) {
+      const attesa = nuovaAttesa(utente.id, "conferma");
+      return res.send(paginaAltraConnessione({ attesa, dal: aperte[0].creata, ultima: aperte[0].ultima_attivita }));
+    }
+    const chiuse = chiudiAltreSessioni(db, utente.id);
+    db.prepare("UPDATE utenti SET tentativi_falliti = 0, bloccato_fino = NULL WHERE id = ?").run(utente.id);
+    impostaCookie(res, creaSessione(db, utente.id));
+    registraEntrata(db, utente.id);
+    registra(db, utente.id, "Accesso", chiuse ? "Chiusa la connessione aperta su un altro computer" : "");
+    res.redirect("/");
+  }
+
   router.get("/login", (req, res) => {
     if (req.utente) return res.redirect("/");
-    res.send(paginaLogin({ scaduta: req.query.scaduta === "1",
+    res.send(paginaLogin({ scaduta: req.query.scaduta === "1", altrove: req.query.altrove === "1",
       fatto: req.query.nuova === "1" ? "Password cambiata. Accedi con quella nuova." : "" }));
   });
 
@@ -70,12 +110,45 @@ function rotteAccesso(db) {
       return rifiuta("Questo utente è stato disattivato. Rivolgiti all'amministratore.", 403);
     }
 
-    // Tutto ok: azzeriamo i tentativi, creiamo la sessione, e via alla dashboard.
-    db.prepare("UPDATE utenti SET tentativi_falliti = 0, bloccato_fino = NULL WHERE id = ?").run(utente.id);
-    impostaCookie(res, creaSessione(db, utente.id));
-    registraEntrata(db, utente.id);
-    registra(db, utente.id, "Accesso");
-    res.redirect("/");
+    // Password giusta. Verifica in due passaggi attiva? Serve il codice del telefono
+    // (tranne sui PC «ricordati»). Poi il controllo della connessione unica.
+    if (utente.totp_attivo && !DP.pcFidato(db, leggiCookie(req, DP.COOKIE_FIDATO), utente.id)) {
+      return res.send(paginaCodiceTelefono({ attesa: nuovaAttesa(utente.id, "codice") }));
+    }
+    entra(req, res, utente);
+  });
+
+  // Il codice del telefono (o un codice di riserva)
+  router.post("/login/codice", (req, res) => {
+    const token = String(req.body?.attesa ?? "");
+    const attesa = prendiAttesa(token, "codice");
+    if (!attesa) return res.status(400).send(paginaLogin({ errore: "Troppo tempo è passato: rifai l'accesso." }));
+    const utente = db.prepare("SELECT * FROM utenti WHERE id = ? AND attivo = 1").get(attesa.utenteId);
+    if (!utente) return res.status(400).send(paginaLogin({ errore: "Rifai l'accesso." }));
+    const esito = DP.verificaCodice(db, utente.id, req.body?.codice);
+    if (!esito.ok) {
+      attesa.tentativi += 1;
+      registra(db, utente.id, "Accesso fallito", "Codice della verifica in due passaggi sbagliato");
+      if (attesa.tentativi >= config.tentativiMassimi) {
+        attese.delete(token);
+        return res.status(401).send(paginaLogin({ errore: "Troppi codici sbagliati: rifai l'accesso dall'inizio." }));
+      }
+      return res.status(401).send(paginaCodiceTelefono({ attesa: token, errore: "Codice non giusto. Scrivi quello che vedi adesso nell'app del telefono." }));
+    }
+    attese.delete(token);
+    if (req.body?.ricorda === "1") DP.ricordaPc(db, res, utente.id);
+    entra(req, res, utente);
+  });
+
+  // «Sei già collegato da un altro computer»: chiudere l'altra connessione?
+  router.post("/login/conferma", (req, res) => {
+    const token = String(req.body?.attesa ?? "");
+    const attesa = prendiAttesa(token, "conferma");
+    attese.delete(token);
+    if (!attesa) return res.status(400).send(paginaLogin({ errore: "Troppo tempo è passato: rifai l'accesso." }));
+    const utente = db.prepare("SELECT * FROM utenti WHERE id = ? AND attivo = 1").get(attesa.utenteId);
+    if (!utente) return res.status(400).send(paginaLogin({ errore: "Rifai l'accesso." }));
+    entra(req, res, utente, { conferma: true });
   });
 
   // ── Password dimenticata ──

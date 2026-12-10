@@ -64,6 +64,35 @@ ${d.stato.errore ? `<div class="errore" role="alert"><b>L'ultimo backup automati
       </dl>
     </section>
     <section class="pannello">
+      <h2>Chiave di cifratura</h2>
+      <p class="nota">I backup sono <b>cifrati</b>: chi trova una copia sul NAS o su una chiavetta non può aprirla.
+        La chiave sta solo su questo server. <b>Conservane una copia fuori</b> (stampata in cassaforte, o in un
+        gestore di password): se il server si rompe, senza la chiave i backup non si aprono.</p>
+      <p class="spazio-sopra">Impronta della chiave: <b class="impronta">${esc(d.improntaChiave)}</b>
+        <span class="nota">(serve a controllare che la copia conservata sia quella giusta)</span></p>
+      <details class="spazio-sopra">
+        <summary>Mostra la chiave per conservarla</summary>
+        <form method="post" action="/admin/backup/chiave" class="modulo" data-nome="Mostra la chiave">
+          <label for="pw-chiave">La tua password</label>
+          <input id="pw-chiave" name="password" type="password" required autocomplete="current-password">
+          <button class="btn piccolo">Mostra la chiave</button>
+        </form>
+      </details>
+      <details class="spazio-sopra">
+        <summary>Server nuovo: usa la chiave del vecchio</summary>
+        <p class="nota avviso">Solo per aprire i backup di un server precedente. Dopo il cambio, la password della posta in uscita
+          e la verifica in due passaggi impostate su <b>questo</b> server vanno rifatte.</p>
+        <form method="post" action="/admin/backup/chiave/imposta" class="modulo" data-nome="Imposta la chiave">
+          <label for="nuova-chiave">La chiave conservata (44 caratteri)</label>
+          <input id="nuova-chiave" name="chiave" required autocomplete="off" spellcheck="false">
+          <label for="pw-imposta">La tua password</label>
+          <input id="pw-imposta" name="password" type="password" required autocomplete="current-password">
+          <label class="radio"><input type="checkbox" name="conferma" value="1" required><span>Ho capito: sostituisci la chiave di questo server</span></label>
+          <button class="btn piccolo pericolo">Usa questa chiave</button>
+        </form>
+      </details>
+    </section>
+    <section class="pannello">
       <h2>Per quanto tenerli</h2>
       <form method="post" action="/admin/backup/durata" class="modulo" data-nome="Durata dei backup">
         ${Object.entries(TIPI).map(([tipo, nome]) => `
@@ -75,12 +104,26 @@ ${d.stato.errore ? `<div class="errore" role="alert"><b>L'ultimo backup automati
     </section>
     <section class="pannello">
       <h2>Come funziona</h2>
-      <p class="nota">Un backup <b>automatico</b> entro 10 minuti da ogni modifica, uno <b>giornaliero</b> ogni sera e uno <b>mensile</b>. Ogni copia viene controllata e compressa, e se è configurato va anche sul NAS.</p>
+      <p class="nota">Un backup <b>automatico</b> entro 10 minuti da ogni modifica, uno <b>giornaliero</b> ogni sera e uno <b>mensile</b>. Ogni copia viene controllata, compressa e cifrata, e se è configurato va anche sul NAS.</p>
       <p class="nota spazio-sopra">Il <b>ripristino</b> riporta tutti i dati al momento del backup, tranne il Registro. Prima di ripristinare viene sempre salvata una copia di com'è adesso, quindi si può tornare indietro.</p>
     </section>
   </aside>
 </div>`,
   });
+}
+
+// La chiave mostrata una volta, dopo la password (non finisce mai in un indirizzo)
+function paginaChiave(utente, { chiave, impronta }) {
+  return layout({ titolo: "Chiave di cifratura", utente, attiva: "backup", contenuto: `
+<nav class="briciole"><a href="/admin/backup"><span aria-hidden="true">←</span> Backup</a></nav>
+<h1>Chiave di cifratura dei backup</h1>
+<section class="pannello modulo-grande">
+  <p>Copiala e conservala <b>fuori dal server</b>, in un posto sicuro: stampata in cassaforte o in un gestore di password.
+    Chi ha la chiave e un backup può leggere tutti i dati: non mandarla per email e non salvarla sul NAS insieme ai backup.</p>
+  <p class="chiave-mostrata spazio-sopra"><code>${esc(chiave)}</code></p>
+  <p class="nota">Impronta: <b>${esc(impronta)}</b>. Su un server nuovo si inserisce da Backup → «Server nuovo: usa la chiave del vecchio».</p>
+  <p class="spazio-sopra"><a class="btn pri" href="/admin/backup">Fatto, l'ho conservata</a></p>
+</section>` });
 }
 
 function paginaRipristino(utente, b, oggi, nelBackup) {
@@ -96,12 +139,13 @@ function paginaRipristino(utente, b, oggi, nelBackup) {
     contenuto: `
 <nav class="briciole"><a href="/admin/backup"><span aria-hidden="true">←</span> Backup</a></nav>
 <h1>Ripristina il backup del ${quando(b.quando)}</h1>
+${nelBackup?.errore ? `<div class="errore" role="alert"><b>Questo backup non si può aprire:</b> ${esc(nelBackup.errore)}.</div>` : ""}
 <div class="griglia">
   <div class="colonna-lavoro">
     <section class="pannello zona-pericolo">
       <h2>Cosa succede</h2>
       <ul class="semplice">
-        <li>Scadenze, squadre, storico, utenti, catalogo, notifiche, segnalazioni e fascicoli <b>tornano com'erano il ${quando(b.quando)}</b>. Quello che è stato fatto dopo non ci sarà più.</li>
+        <li>Scadenze, incarichi, storico, utenti, catalogo, notifiche, segnalazioni e fascicoli <b>tornano com'erano il ${quando(b.quando)}</b>. Quello che è stato fatto dopo non ci sarà più.</li>
         <li><b>Prima</b> viene salvata una copia di com'è adesso: se ti accorgi di un errore, puoi ripristinare quella.</li>
         <li>Il <b>Registro</b>, le presenze e le email già partite <b>non cambiano</b>: il ripristino stesso finisce nel Registro.</li>
         <li>Tutti gli altri utenti collegati dovranno <b>rientrare</b> con la loro password.</li>
@@ -128,4 +172,4 @@ function paginaRipristino(utente, b, oggi, nelBackup) {
   });
 }
 
-module.exports = { paginaBackup, paginaRipristino };
+module.exports = { paginaBackup, paginaRipristino, paginaChiave };

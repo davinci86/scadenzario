@@ -4,6 +4,7 @@
 const { esc } = require("./html");
 const { coloreDi, eChiuso } = require("../dominio/stati");
 const { giorniDaOggi } = require("../dominio/date");
+const { COMPITI } = require("../dominio/incarichi");
 
 // Il "semaforo": quanti giorni mancano, con il colore giusto.
 function mancano(s) {
@@ -16,13 +17,16 @@ function mancano(s) {
   return `<span class="giorni lontana">tra ${g} gg</span>`;
 }
 
-// Chi se ne occupa: "★ De Luca, Carlomusto" oppure "Da assegnare"
+// Chi se ne occupa, in breve: "R De Luca · C Esposito · D Romano".
+// In grassetto chi è di turno; "?" dove manca qualcuno.
 const cognome = (nome) => nome.replace(/^(Avv\.|Dott\.)\s*/, "").split(" ").slice(1).join(" ") || nome;
 function squadraBreve(s) {
   if (!s.squadra.length) return `<span class="etichetta attenzione">Da assegnare</span>`;
-  return s.squadra
-    .map((p) => (p.id === s.referente_id ? `<span class="stella" title="Referente">★</span> ` : "") + esc(cognome(p.nome)))
-    .join(", ");
+  return Object.entries(s.incarichi).map(([compito, p]) => {
+    const iniziale = `<abbr class="sigla" title="${COMPITI[compito].nome}">${COMPITI[compito].nome[0]}</abbr>`;
+    const nome = p ? esc(cognome(p.nome)) : `<span class="manca" title="Da assegnare">?</span>`;
+    return `<span class="inc${s.turno === compito ? " di-turno" : ""}"${s.turno === compito ? ' title="Di turno"' : ""}>${iniziale} ${nome}</span>`;
+  }).join(" ");
 }
 
 // Il quadratino colorato dello stato

@@ -431,8 +431,8 @@ details.pannello summary { cursor: pointer; }
 @media (max-width: 820px) { .voce-menu { position: relative; } .pallino-menu { position: absolute; top: 2px; right: 8px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; } }
 
 /* Schede (Ricevute / Inviate) */
-.schede { display: flex; gap: 4px; border-bottom: 1px solid var(--linea); margin-bottom: 16px; }
-.schede a { padding: 8px 12px; font-weight: 600; color: var(--tenue); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
+.schede { display: flex; gap: 4px; border-bottom: 1px solid var(--linea); margin-bottom: 16px; flex-wrap: wrap; }
+.schede a { padding: 8px 12px; font-weight: 600; color: var(--tenue); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .schede a[aria-current="page"] { color: var(--accento); border-bottom-color: var(--accento); }
 
 /* Una segnalazione */
@@ -565,3 +565,33 @@ td.diverso { background: var(--ambra-tenue); font-weight: 700; }
 .tutorial-conta { margin: 0; font-size: 12px; color: var(--tenue); font-weight: 600; }
 .tutorial-testo { margin: 0 0 14px; line-height: 1.5; }
 .tutorial-azioni { display: flex; gap: 8px; align-items: center; }
+
+/* Regole della password: si spuntano mentre si scrive (public/js/password.js) */
+.regole-password { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; font-size: 13px; color: var(--tenue); }
+.regole-password li::before { content: "○"; display: inline-block; width: 1.4em; }
+.regole-password li.ok { color: var(--testo); }
+.regole-password li.ok::before { content: "✓"; color: #2e7d32; font-weight: 700; }
+.regole-password li.nota-regola::before { content: "·"; }
+
+/* Incarichi: redattore, correttore, deposito (udienza) */
+.incarichi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.incarichi .campo { margin: 0; }
+.incarico-riga { align-items: center; }
+.incarico-riga .chi { display: grid; gap: 1px; }
+.incarico-riga .chi .tenue { font-size: 12px; }
+.incarico-riga.di-turno { background: var(--ambra-tenue); border-radius: 8px; }
+.cambia-incarico select { max-width: 190px; }
+.inc { white-space: nowrap; }
+.inc .sigla { text-decoration: none; font-size: 11px; color: var(--tenue); font-weight: 600; }
+.inc.di-turno { font-weight: 700; }
+.inc .manca { color: var(--rosso, #b3261e); font-weight: 700; }
+.tuo-incarico { display: block; font-size: 12px; color: var(--tenue); margin-top: 2px; }
+.chiave-mostrata code { display: block; font-size: 18px; padding: 12px; background: var(--sfondo); border: 1px dashed var(--linea); border-radius: 8px; word-break: break-all; user-select: all; }
+.impronta { font-family: monospace; letter-spacing: 1px; }
+/* Verifica in due passaggi */
+.qr { width: 200px; height: 200px; margin: 10px 0; background: #fff; padding: 6px; border-radius: 8px; border: 1px solid var(--linea); }
+.qr svg { width: 100%; height: 100%; display: block; }
+.chiave-totp { font-size: 15px; letter-spacing: 1px; user-select: all; }
+.passi-attivazione { display: grid; gap: 10px; padding-left: 20px; }
+.codici-riserva { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 24px; margin: 14px 0; }
+.codici-riserva code { font-size: 17px; letter-spacing: 1px; }

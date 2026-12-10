@@ -10,7 +10,7 @@ const { formattaMomento } = require("../dominio/date");
 
 const cerca = (q = "") => `
 <form method="get" action="/guida" class="cerca-guida" role="search">
-  <input name="q" value="${esc(q)}" placeholder="Cerca nella guida, es. «referente», «backup», «fascicolo»" aria-label="Cerca nella guida">
+  <input name="q" value="${esc(q)}" placeholder="Cerca nella guida, es. «redattore», «backup», «fascicolo»" aria-label="Cerca nella guida">
   <button class="btn pri">Cerca</button>
 </form>`;
 

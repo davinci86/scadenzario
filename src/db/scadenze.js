@@ -1,9 +1,15 @@
 // ─────────────────────────────────────────────────────────────
 // SCADENZE: lettura e scrittura nel database
-// Tutte le operazioni sulle tabelle scadenze, squadre e storico
-// passano da qui. Le pagine non scrivono mai SQL direttamente.
+// Tutte le operazioni sulle tabelle scadenze, incarichi, squadre e
+// storico passano da qui. Le pagine non scrivono mai SQL direttamente.
+//
+// Incarichi e squadra: ogni scadenza ha i suoi incarichi (redattore,
+// correttore, deposito; per le udienze chi la segue). La "squadra"
+// è semplicemente l'elenco delle persone che hanno almeno un incarico:
+// la tabella squadre si aggiorna da sola a ogni cambio di incarico.
 // ─────────────────────────────────────────────────────────────
 const { CHIUSI } = require("../dominio/stati");
+const { compitiDi, turnoDi } = require("../dominio/incarichi");
 
 // Esegue più scritture "tutte o nessuna": se una fallisce, si annulla tutto.
 function inTransazione(db, fn) {
@@ -18,13 +24,23 @@ function inTransazione(db, fn) {
   }
 }
 
-// Aggiunge a ogni scadenza l'elenco delle persone della sua squadra.
+// Aggiunge a ogni scadenza:
+//   incarichi  { redattore: persona | null, correttore: …, deposito: … } (udienza: { udienza })
+//   squadra    le persone con almeno un incarico (senza doppioni)
+//   turno      l'incarico di turno in base allo stato (es. "correttore"), o null
+//   diTurno    la persona di turno, o null
 function conSquadre(db, righe) {
-  const squadra = db.prepare(
-    `SELECT u.id, u.nome, u.titolo FROM squadre q JOIN utenti u ON u.id = q.utente_id
-      WHERE q.scadenza_id = ? ORDER BY u.id`
+  const incarichi = db.prepare(
+    `SELECT i.compito, u.id, u.nome, u.titolo, u.attivo FROM incarichi i JOIN utenti u ON u.id = i.utente_id
+      WHERE i.scadenza_id = ?`
   );
-  return righe.map((r) => ({ ...r, squadra: squadra.all(r.id) }));
+  return righe.map((r) => {
+    const trovati = Object.fromEntries(incarichi.all(r.id).map(({ compito, ...p }) => [compito, p]));
+    const mappa = Object.fromEntries(compitiDi(r.tipo).map((c) => [c, trovati[c] ?? null]));
+    const squadra = [...new Map(Object.values(mappa).filter(Boolean).map((p) => [p.id, p])).values()];
+    const turno = turnoDi(r.tipo, r.stato);
+    return { ...r, incarichi: mappa, squadra, turno, diTurno: turno ? mappa[turno] : null };
+  });
 }
 
 // L'elenco della tabella, con i filtri scelti dall'utente.
@@ -40,7 +56,7 @@ function elencoScadenze(db, filtri = {}) {
   if (filtri.tipo) { condizioni.push("s.tipo = ?"); valori.push(filtri.tipo); }
   if (filtri.stato) { condizioni.push("s.stato = ?"); valori.push(filtri.stato); }
   if (filtri.persona === "nessuno") {
-    condizioni.push("NOT EXISTS (SELECT 1 FROM squadre q WHERE q.scadenza_id = s.id)");
+    // "Da assegnare": manca la persona di turno (vedi sotto, dopo aver letto gli incarichi)
   } else if (filtri.persona) {
     condizioni.push("EXISTS (SELECT 1 FROM squadre q WHERE q.scadenza_id = s.id AND q.utente_id = ?)");
     valori.push(Number(filtri.persona));
@@ -53,9 +69,12 @@ function elencoScadenze(db, filtri = {}) {
   }
 
   const dove = condizioni.length ? "WHERE " + condizioni.join(" AND ") : "";
-  const righe = db.prepare(`SELECT s.* FROM scadenze s ${dove} ORDER BY s.data, s.ora, s.id`).all(...valori);
-  return conSquadre(db, righe);
+  const righe = conSquadre(db, db.prepare(`SELECT s.* FROM scadenze s ${dove} ORDER BY s.data, s.ora, s.id`).all(...valori));
+  return filtri.persona === "nessuno" ? righe.filter(daAssegnare) : righe;
 }
+
+// Da assegnare: è aperta ma nessuno (di attivo) ha l'incarico di turno (es. «Da correggere» senza correttore)
+const daAssegnare = (s) => !!s.turno && !s.diTurno?.attivo;
 
 function trovaScadenza(db, id) {
   const riga = db.prepare("SELECT * FROM scadenze WHERE id = ?").get(id);
@@ -74,8 +93,8 @@ function aggiungiStorico(db, scadenzaId, utenteId, testo) {
     .run(scadenzaId, Date.now(), utenteId ?? null, testo);
 }
 
-// Crea una scadenza con la sua squadra. Restituisce il nuovo numero.
-function creaScadenza(db, dati, squadra, utenteId) {
+// Crea una scadenza con i suoi incarichi ({ redattore: id, … }). Restituisce il nuovo numero.
+function creaScadenza(db, dati, incarichi, utenteId) {
   return inTransazione(db, () => {
     const esito = db.prepare(
       `INSERT INTO scadenze (tipo, cliente, attivita, ufficio, fascicolo, atto_id, data_evento, calcolo,
@@ -83,16 +102,16 @@ function creaScadenza(db, dati, squadra, utenteId) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(dati.tipo, dati.cliente, dati.attivita, dati.ufficio || "", dati.fascicolo || "",
       dati.atto_id ?? null, dati.data_evento || null, dati.calcolo || "", dati.data, dati.ora || "",
-      dati.stato, dati.da_verificare ? 1 : 0, dati.referente_id ?? null, Date.now(), utenteId ?? null, dati.materia || "");
+      dati.stato, dati.da_verificare ? 1 : 0, null, Date.now(), utenteId ?? null, dati.materia || "");
     const id = Number(esito.lastInsertRowid);
-    for (const persona of squadra) aggiungiAllaSquadra(db, id, persona);
+    for (const [compito, persona] of Object.entries(incarichi ?? {})) if (persona) impostaIncarico(db, id, compito, persona);
     return id;
   });
 }
 
 // Aggiorna solo i campi indicati (e solo quelli ammessi).
 const CAMPI_MODIFICABILI = ["stato", "data", "ora", "data_evento", "calcolo", "da_verificare",
-  "correzione_manuale", "referente_id", "rinviata_a"];
+  "correzione_manuale", "rinviata_a"];
 function aggiornaScadenza(db, id, campi) {
   const chiavi = Object.keys(campi).filter((k) => CAMPI_MODIFICABILI.includes(k));
   if (!chiavi.length) return;
@@ -100,15 +119,34 @@ function aggiornaScadenza(db, id, campi) {
     .run(...chiavi.map((k) => campi[k]), id);
 }
 
-function aggiungiAllaSquadra(db, scadenzaId, utenteId) {
-  db.prepare("INSERT OR IGNORE INTO squadre (scadenza_id, utente_id) VALUES (?, ?)").run(scadenzaId, utenteId);
+// Affida (o toglie, con utenteId vuoto) un incarico, e aggiorna la squadra
+function impostaIncarico(db, scadenzaId, compito, utenteId) {
+  if (utenteId) {
+    db.prepare(`INSERT INTO incarichi (scadenza_id, compito, utente_id) VALUES (?, ?, ?)
+                ON CONFLICT (scadenza_id, compito) DO UPDATE SET utente_id = excluded.utente_id`).run(scadenzaId, compito, utenteId);
+  } else {
+    db.prepare("DELETE FROM incarichi WHERE scadenza_id = ? AND compito = ?").run(scadenzaId, compito);
+  }
+  aggiornaSquadra(db, scadenzaId);
 }
-function togliDallaSquadra(db, scadenzaId, utenteId) {
-  db.prepare("DELETE FROM squadre WHERE scadenza_id = ? AND utente_id = ?").run(scadenzaId, utenteId);
+
+// La squadra = chi ha almeno un incarico
+function aggiornaSquadra(db, scadenzaId) {
+  db.prepare("DELETE FROM squadre WHERE scadenza_id = ?").run(scadenzaId);
+  db.prepare("INSERT INTO squadre (scadenza_id, utente_id) SELECT DISTINCT scadenza_id, utente_id FROM incarichi WHERE scadenza_id = ?")
+    .run(scadenzaId);
+}
+
+// Toglie una persona da tutti gli incarichi di una scadenza. Restituisce i compiti tolti.
+function togliDagliIncarichi(db, scadenzaId, utenteId) {
+  const tolti = db.prepare("SELECT compito FROM incarichi WHERE scadenza_id = ? AND utente_id = ?").all(scadenzaId, utenteId).map((r) => r.compito);
+  db.prepare("DELETE FROM incarichi WHERE scadenza_id = ? AND utente_id = ?").run(scadenzaId, utenteId);
+  aggiornaSquadra(db, scadenzaId);
+  return tolti;
 }
 
 const utentiAttivi = (db) =>
   db.prepare("SELECT id, nome, titolo, ruolo FROM utenti WHERE attivo = 1 ORDER BY id").all();
 
-module.exports = { inTransazione, elencoScadenze, trovaScadenza, storicoScadenza, aggiungiStorico,
-  creaScadenza, aggiornaScadenza, aggiungiAllaSquadra, togliDallaSquadra, utentiAttivi };
+module.exports = { daAssegnare, inTransazione, elencoScadenze, trovaScadenza, storicoScadenza, aggiungiStorico,
+  creaScadenza, aggiornaScadenza, impostaIncarico, togliDagliIncarichi, utentiAttivi };

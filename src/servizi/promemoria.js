@@ -8,9 +8,12 @@
 //  • scadenze e adempimenti: i giorni del loro atto (es. 15, 7, 3, 1),
 //    oppure quelli predefiniti; il giorno prima è SEMPRE attivo.
 //    Si avvisa solo per la soglia più vicina (niente raffiche).
-//  • scadenza superata: avviso al referente.
+//  • i promemoria vanno a tutte le persone con un incarico.
+//  • scadenza superata: avviso a chi è di turno (es. il correttore se è
+//    «Da correggere»).
 //  • udienze: a 48 e a 24 ore.
-//  • scadenze senza squadra: i promemoria vanno ad Admin ed Editor.
+//  • se manca chi è di turno (da assegnare): i promemoria arrivano anche
+//    ad Admin ed Editor, con «Da assegnare».
 //  • fascicoli fuori dall'archivio da troppo tempo (Tappa 4): avviso a chi li ha.
 // I promemoria arrivano anche via email, senza nomi di clienti.
 // ─────────────────────────────────────────────────────────────
@@ -35,19 +38,22 @@ const quando = (g) => (g === 0 ? "oggi" : g === 1 ? "domani" : `tra ${g} giorni`
 
 function generaPromemoria(db, giorno = oggi()) {
   const gestori = db.prepare("SELECT id FROM utenti WHERE attivo = 1 AND ruolo IN ('admin', 'editor')").all().map((u) => u.id);
-  // Chi è disattivato non riceve promemoria: se in squadra non resta nessuno
-  // di attivo, l'attività è trattata come "da assegnare".
+  // Chi è disattivato non riceve promemoria: se era lui di turno,
+  // l'attività è trattata come "da assegnare".
   const attivi = new Set(db.prepare("SELECT id FROM utenti WHERE attivo = 1").all().map((u) => u.id));
   let creati = 0;
 
   for (const s of elencoScadenze(db, {})) {
     const g = giorniDaOggi(s.data, giorno);
-    const squadraAttiva = s.squadra.filter((p) => attivi.has(p.id));
-    const orfana = squadraAttiva.length === 0;
-    const destinatari = orfana ? gestori : squadraAttiva.map((p) => p.id);
-    const prima = orfana ? "Da assegnare · " : "";
+    const squadraAttiva = s.squadra.filter((p) => attivi.has(p.id)).map((p) => p.id);
+    const daAssegnare = !!s.turno && !attivi.has(s.diTurno?.id);
+    // Chi riceve: chi ha un incarico; se manca chi è di turno, anche Admin ed Editor
+    const extra = daAssegnare ? gestori.filter((id) => !squadraAttiva.includes(id)) : [];
     const invia = (testo, chiave, perEmail) => {
-      const ricevuta = notifica(db, { utenti: destinatari, scadenzaId: s.id, testo: prima + testo, tipo: "promemoria", chiave });
+      const ricevuta = [
+        ...notifica(db, { utenti: squadraAttiva, scadenzaId: s.id, testo, tipo: "promemoria", chiave }),
+        ...notifica(db, { utenti: extra, scadenzaId: s.id, testo: "Da assegnare · " + testo, tipo: "promemoria", chiave }),
+      ];
       for (const id of ricevuta) accodaEmail(db, id, perEmail);
       creati += ricevuta.length;
     };
@@ -64,10 +70,10 @@ function generaPromemoria(db, giorno = oggi()) {
     }
 
     if (g < 0) {
-      // Scaduta: avviso al referente (o ai gestori, se non c'è nessuno)
-      const a = orfana ? gestori : [attivi.has(s.referente_id) ? s.referente_id : squadraAttiva[0].id];
+      // Scaduta: avviso a chi è di turno; se manca, a chi ha un incarico e ad Admin ed Editor
+      const a = daAssegnare ? [...new Set([...squadraAttiva, ...gestori])] : [s.diTurno.id];
       const ricevuta = notifica(db, { utenti: a, scadenzaId: s.id, tipo: "promemoria", chiave: `scaduta@${s.id}@${s.data}`,
-        testo: `${prima}Scaduta da ${-g} ${-g === 1 ? "giorno" : "giorni"}, stato ancora «${s.stato}»` });
+        testo: `${daAssegnare ? "Da assegnare · " : ""}Scaduta da ${-g} ${-g === 1 ? "giorno" : "giorni"}, stato ancora «${s.stato}»` });
       for (const id of ricevuta) accodaEmail(db, id, `Hai una scadenza superata del ${formatta(s.data)} non ancora chiusa.`);
       creati += ricevuta.length;
       continue;

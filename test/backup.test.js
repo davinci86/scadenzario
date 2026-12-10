@@ -9,6 +9,7 @@ const zlib = require("node:zlib");
 const config = require("../src/config");
 const B = require("../src/servizi/backup");
 const { avviaApp, accedi, apri, invia } = require("./aiuto");
+const K = require("../src/servizi/cifratura");
 
 function cartelleDiProva(t, { conNas = true } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "scad-backup-"));
@@ -22,13 +23,18 @@ function cartelleDiProva(t, { conNas = true } = {}) {
   return base;
 }
 
-test("un backup è compresso, integro, e finisce anche sul NAS", async (t) => {
+test("un backup è compresso, cifrato, integro, e finisce anche sul NAS", async (t) => {
   cartelleDiProva(t);
   const { db } = await avviaApp(t, { conDati: true });
   const b = B.faiBackup(db, { tipo: "manuale" });
-  assert.match(b.nome, /^scadenzario_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_manuale\.db\.gz$/);
+  assert.match(b.nome, /^scadenzario_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_manuale\.db\.gz\.cifrato$/);
   const file = path.join(config.backup.cartella, b.nome);
-  assert.equal(zlib.gunzipSync(fs.readFileSync(file)).subarray(0, 15).toString(), "SQLite format 3"); // dentro c'è un database
+  // Senza la chiave non si legge niente: né il database né i nomi dei clienti
+  const grezzo = fs.readFileSync(file);
+  assert.throws(() => zlib.gunzipSync(grezzo));
+  assert.equal(grezzo.includes("Kone"), false);
+  // Con la chiave dentro c'è un database
+  assert.equal(zlib.gunzipSync(K.decifraFile(grezzo)).subarray(0, 15).toString(), "SQLite format 3");
   assert.ok(fs.existsSync(path.join(config.backup.cartellaNas, b.nome)));
   assert.equal(B.stato.nas.ok, true);
   assert.equal(B.elencoBackup()[0].sulNas, true);
@@ -141,4 +147,45 @@ test("NAS irraggiungibile: il backup sul server si fa lo stesso, l'errore si ved
   assert.match(B.stato.nas.errore, /non è raggiungibile/);
   // Nel registro una volta sola, non a ogni backup
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM registro WHERE dettaglio LIKE 'Copia sul NAS non riuscita%'").get().n, 1);
+});
+
+test("un backup vecchio, non cifrato (.db.gz), si può ancora ripristinare", async (t) => {
+  cartelleDiProva(t, { conNas: false });
+  const { db } = await avviaApp(t, { conDati: true });
+  const b = B.faiBackup(db, { tipo: "manuale" });
+  const vecchio = "scadenzario_2026-01-01_10-00-00_manuale.db.gz";
+  fs.writeFileSync(path.join(config.backup.cartella, vecchio), K.decifraFile(fs.readFileSync(path.join(config.backup.cartella, b.nome))));
+  assert.equal(B.leggiNome(vecchio).cifrato, false);
+  db.prepare("DELETE FROM storico").run();
+  const esito = B.ripristina(db, vecchio, { admin: { id: 1 }, sessioneAdmin: null });
+  assert.ok(esito.prima);
+  assert.ok(db.prepare("SELECT COUNT(*) AS n FROM storico").get().n > 0);
+});
+
+test("con un'altra chiave il backup non si apre, e lo dice chiaramente", async (t) => {
+  cartelleDiProva(t, { conNas: false });
+  const { db } = await avviaApp(t, { conDati: true });
+  const b = B.faiBackup(db, { tipo: "manuale" });
+  const file = path.join(config.backup.cartella, b.nome);
+  const buf = fs.readFileSync(file);
+  buf[buf.length - 1] ^= 1; // un byte cambiato = come una chiave sbagliata
+  fs.writeFileSync(file, buf);
+  assert.match(B.ripristina(db, b.nome, { admin: { id: 1 }, sessioneAdmin: null }), /non si può aprire: il backup è stato cifrato con un'altra chiave/);
+  assert.match(B.conteggiDelBackup(b.nome).errore, /altra chiave/);
+});
+
+test("la chiave si vede solo con la password dell'Admin, e resta nel Registro", async (t) => {
+  cartelleDiProva(t, { conNas: false });
+  const { db, indirizzo } = await avviaApp(t);
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
+  const pagina = await (await apri(indirizzo, "/admin/backup", admin)).text();
+  assert.match(pagina, new RegExp(`Impronta della chiave: <b class="impronta">${K.improntaChiave()}`));
+  assert.ok(!pagina.includes(K.chiaveInTesto()));
+  const no = await invia(indirizzo, "/admin/backup/chiave", admin, { password: "sbagliata" });
+  assert.equal(no.status, 302);
+  const si = await invia(indirizzo, "/admin/backup/chiave", admin, { password: "demo" });
+  assert.ok((await si.text()).includes(K.chiaveInTesto()));
+  assert.ok(db.prepare("SELECT 1 FROM registro WHERE dettaglio = 'Mostrata la chiave di cifratura (per conservarla)'").get());
+  const editor = (await accedi(indirizzo, "l.migliaccio")).cookie;
+  assert.equal((await invia(indirizzo, "/admin/backup/chiave", editor, { password: "demo" })).status, 403);
 });

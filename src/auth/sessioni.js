@@ -44,7 +44,7 @@ function leggiSessione(db, token, { automatica = false } = {}) {
     .prepare(
       `SELECT s.token_hash, s.creata, s.ultima_attivita, s.bloccata,
               u.id, u.nome_utente, u.nome, u.titolo, u.ruolo, u.attivo, u.tema,
-              u.minuti_blocco, u.email, u.titolare, u.cambia_password, u.menu_compresso, u.tutorial_visto
+              u.minuti_blocco, u.email, u.titolare, u.cambia_password, u.password_cambiata, u.menu_compresso, u.tutorial_visto, u.totp_attivo
          FROM sessioni s JOIN utenti u ON u.id = s.utente_id
         WHERE s.token_hash = ?`
     )
@@ -70,6 +70,11 @@ function leggiSessione(db, token, { automatica = false } = {}) {
     db.prepare("UPDATE sessioni SET ultima_attivita = ? WHERE token_hash = ?").run(ora, riga.token_hash);
   }
 
+  // Cambio periodico deciso dallo studio: se la password è scaduta, va cambiata prima di continuare
+  const { scadenzaPassword } = require("../servizi/impostazioni");
+  const scade = scadenzaPassword(db, riga.password_cambiata);
+  const passwordScaduta = !riga.cambia_password && scade !== null && ora >= scade;
+
   return {
     id: riga.id,
     nomeUtente: riga.nome_utente,
@@ -82,7 +87,9 @@ function leggiSessione(db, token, { automatica = false } = {}) {
     titolare: !!riga.titolare,
     menuCompresso: !!riga.menu_compresso,
     tutorialVisto: !!riga.tutorial_visto,
-    cambiaPassword: !!riga.cambia_password, // password provvisoria: deve sceglierne una sua
+    cambiaPassword: !!riga.cambia_password || passwordScaduta, // provvisoria o scaduta: deve sceglierne una nuova
+    passwordScaduta,
+    dueFattori: !!riga.totp_attivo,
     // Quante segnalazioni deve ancora leggere (il numerino nel menu)
     segnalazioniDaLeggere: db.prepare("SELECT COUNT(*) AS n FROM segnalazioni_a WHERE utente_id = ? AND letta IS NULL").get(riga.id).n,
     bloccata,
@@ -120,15 +127,36 @@ function leggiCookie(req, nome = NOME_COOKIE) {
 // HttpOnly: il cookie non è leggibile da codice JavaScript nella pagina.
 // SameSite=Strict: il browser non lo manda se la richiesta parte da un
 // altro sito (protegge da pagine malevole che provano ad agire per te).
+// (append: nella stessa risposta può esserci anche il cookie «ricorda questo PC»)
 function impostaCookie(res, token) {
-  res.setHeader("Set-Cookie", `${NOME_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`);
+  res.append("Set-Cookie", `${NOME_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`);
 }
 function cancellaCookie(res) {
-  res.setHeader("Set-Cookie", `${NOME_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
+  res.append("Set-Cookie", `${NOME_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
 }
+
+// ── Una sola connessione per persona ──
+// Le sessioni ancora valide di una persona (quelle scadute la notte non contano)
+function sessioniAperte(db, utenteId) {
+  const ora = Date.now();
+  return db.prepare("SELECT token_hash, creata, ultima_attivita FROM sessioni WHERE utente_id = ? ORDER BY ultima_attivita DESC")
+    .all(Number(utenteId)).filter((s) => ora < fineNotte(s.creata));
+}
+// Chiude le altre connessioni di una persona. Il loro "biglietto" viene ricordato
+// per qualche ora: chi era collegato là vede «sei entrato da un altro computer».
+const chiuseAltrove = new Map();
+function chiudiAltreSessioni(db, utenteId) {
+  const aperte = db.prepare("SELECT token_hash FROM sessioni WHERE utente_id = ?").all(Number(utenteId));
+  const ora = Date.now();
+  for (const [h, quando] of chiuseAltrove) if (ora - quando > 12 * 3600_000) chiuseAltrove.delete(h);
+  for (const s of aperte) chiuseAltrove.set(s.token_hash, ora);
+  db.prepare("DELETE FROM sessioni WHERE utente_id = ?").run(Number(utenteId));
+  return aperte.length;
+}
+const chiusaAltrove = (token) => !!token && chiuseAltrove.has(impronta(token));
 
 module.exports = {
   impronta,
   creaSessione, leggiSessione, chiudiSessione, bloccaSessione, sbloccaSessione, sbloccoFallito,
-  leggiCookie, impostaCookie, cancellaCookie, fineNotte,
+  leggiCookie, impostaCookie, cancellaCookie, fineNotte, sessioniAperte, chiudiAltreSessioni, chiusaAltrove,
 };

@@ -12,16 +12,18 @@
 // ─────────────────────────────────────────────────────────────
 const crypto = require("node:crypto");
 const { creaHash } = require("../auth/password");
-const { inTransazione, aggiungiStorico, togliDallaSquadra } = require("./scadenze");
+const { controllaPassword, QUANTE_VECCHIE } = require("../auth/regole-password");
+const { inTransazione, aggiungiStorico, togliDagliIncarichi } = require("./scadenze");
+const { COMPITI } = require("../dominio/incarichi");
 const { CHIUSI } = require("../dominio/stati");
 
 const RUOLI_VALIDI = ["admin", "editor", "collab"];
 
 // Il nome utente: lettere minuscole, numeri, punto, trattino. Es. m.rossi
 const NOME_UTENTE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
-const PASSWORD_MINIMA = 8;
+const PASSWORD_MINIMA = 12; // le regole complete sono in src/auth/regole-password.js
 
-const CAMPI = "id, nome_utente, nome, titolo, ruolo, attivo, bloccato_fino, titolare, email, cambia_password, eliminato";
+const CAMPI = "id, nome_utente, nome, titolo, ruolo, attivo, bloccato_fino, titolare, email, cambia_password, eliminato, totp_attivo";
 
 const elencoUtenti = (db) => db.prepare(`SELECT ${CAMPI} FROM utenti WHERE eliminato IS NULL ORDER BY attivo DESC, nome`).all();
 const utentiEliminati = (db) => db.prepare(`SELECT id, nome, titolo, eliminato FROM utenti WHERE eliminato IS NOT NULL ORDER BY eliminato DESC`).all();
@@ -31,10 +33,10 @@ const trovaUtente = (db, id) => db.prepare(`SELECT ${CAMPI} FROM utenti WHERE id
 const adminAttivi = (db) =>
   db.prepare("SELECT COUNT(*) AS n FROM utenti WHERE ruolo = 'admin' AND attivo = 1 AND eliminato IS NULL").get().n;
 
-// Le attività aperte in cui la persona è in squadra
+// Le attività aperte in cui la persona ha un incarico
 function attivitaAperte(db, id) {
   return db.prepare(
-    `SELECT s.id, s.cliente, s.referente_id FROM scadenze s JOIN squadre q ON q.scadenza_id = s.id
+    `SELECT s.id, s.cliente FROM scadenze s JOIN squadre q ON q.scadenza_id = s.id
       WHERE q.utente_id = ? AND s.stato NOT IN (${CHIUSI.map(() => "?").join(", ")}) ORDER BY s.data`
   ).all(Number(id), ...CHIUSI);
 }
@@ -61,7 +63,7 @@ function controllaDati(db, corpo, { id = null, nuovo = false } = {}) {
   if (dati.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dati.email)) errori.push("L'indirizzo email non sembra valido.");
   if (nuovo) {
     dati.password = String(corpo?.password ?? "");
-    if (dati.password.length < PASSWORD_MINIMA) errori.push(`La password provvisoria deve avere almeno ${PASSWORD_MINIMA} caratteri.`);
+    errori.push(...controllaPassword(dati.password, { persona: { nome: dati.nome, nomeUtente: dati.nome_utente, email: dati.email } }));
   }
   return { dati, errori };
 }
@@ -81,10 +83,26 @@ function aggiornaUtente(db, id, dati) {
 // Nuova password. "provvisoria" = alla prossima entrata dovrà cambiarla.
 // Tutte le sessioni aperte di quella persona si chiudono (tranne "tranneToken").
 function impostaPassword(db, id, password, { provvisoria, tranneSessione = null } = {}) {
-  db.prepare("UPDATE utenti SET password_hash = ?, cambia_password = ?, tentativi_falliti = 0, bloccato_fino = NULL WHERE id = ?")
-    .run(creaHash(password), provvisoria ? 1 : 0, Number(id));
+  // La vecchia impronta va nello storico (se ne tengono 3), per non poterla riusare
+  const vecchia = db.prepare("SELECT password_hash FROM utenti WHERE id = ?").get(Number(id))?.password_hash;
+  if (vecchia) {
+    db.prepare("INSERT INTO password_precedenti (utente_id, hash, fino_al) VALUES (?, ?, ?)").run(Number(id), vecchia, Date.now());
+    db.prepare(`DELETE FROM password_precedenti WHERE utente_id = ? AND id NOT IN
+      (SELECT id FROM password_precedenti WHERE utente_id = ? ORDER BY id DESC LIMIT ${QUANTE_VECCHIE})`).run(Number(id), Number(id));
+  }
+  db.prepare(`UPDATE utenti SET password_hash = ?, cambia_password = ?, password_cambiata = ?,
+                tentativi_falliti = 0, bloccato_fino = NULL WHERE id = ?`)
+    .run(creaHash(password), provvisoria ? 1 : 0, Date.now(), Number(id));
   db.prepare("DELETE FROM sessioni WHERE utente_id = ? AND token_hash IS NOT ?").run(Number(id), tranneSessione);
+  // Password nuova: i PC «ricordati» per la verifica in due passaggi non valgono più
+  db.prepare("DELETE FROM dispositivi_fidati WHERE utente_id = ?").run(Number(id));
 }
+
+// Le impronte che una password nuova non può ripetere: quella attuale e le ultime 3
+const hashVecchi = (db, id) => [
+  db.prepare("SELECT password_hash FROM utenti WHERE id = ?").get(Number(id))?.password_hash,
+  ...db.prepare("SELECT hash FROM password_precedenti WHERE utente_id = ?").all(Number(id)).map((r) => r.hash),
+].filter(Boolean);
 
 const sbloccaAccesso = (db, id) =>
   db.prepare("UPDATE utenti SET tentativi_falliti = 0, bloccato_fino = NULL WHERE id = ?").run(Number(id));
@@ -98,20 +116,21 @@ function impostaAttivo(db, id, attivo) {
 function eliminaUtente(db, id, autoreId) {
   const persona = trovaUtente(db, id);
   return inTransazione(db, () => {
-    // 1. Esce dalle squadre delle attività ancora aperte (lo storico lo annota)
+    // 1. Lascia gli incarichi delle attività ancora aperte (lo storico lo annota):
+    //    quegli incarichi restano da assegnare
     for (const s of attivitaAperte(db, id)) {
-      togliDallaSquadra(db, s.id, persona.id);
-      if (s.referente_id === persona.id) {
-        const altro = db.prepare("SELECT utente_id FROM squadre WHERE scadenza_id = ? LIMIT 1").get(s.id);
-        db.prepare("UPDATE scadenze SET referente_id = ? WHERE id = ?").run(altro ? altro.utente_id : null, s.id);
-      }
-      aggiungiStorico(db, s.id, autoreId, `Tolto dalla squadra: ${persona.nome} (utente eliminato)`);
+      const tolti = togliDagliIncarichi(db, s.id, persona.id).map((c) => COMPITI[c].nome.toLowerCase());
+      aggiungiStorico(db, s.id, autoreId, `Tolto dagli incarichi (${tolti.join(", ")}): ${persona.nome} (utente eliminato)`);
     }
-    // Esce anche dalle squadre predefinite delle categorie
+    // Esce anche dal catalogo: negli atti dove era indicato, quell'incarico resta vuoto
+    for (const c of ["redattore", "correttore", "deposito"]) {
+      db.prepare(`UPDATE atti SET ${c}_id = NULL WHERE ${c}_id = ?`).run(persona.id);
+    }
     db.prepare("DELETE FROM categorie_squadre WHERE utente_id = ?").run(persona.id);
     // 2. Niente più accesso, niente più dati personali inutili.
     //    Il nome utente viene liberato (potrà usarlo una persona nuova).
     db.prepare("DELETE FROM sessioni WHERE utente_id = ?").run(persona.id);
+    db.prepare("DELETE FROM password_precedenti WHERE utente_id = ?").run(persona.id);
     db.prepare(
       `UPDATE utenti SET attivo = 0, eliminato = ?, email = '', titolare = 0, cambia_password = 0,
               nome_utente = ?, password_hash = ? WHERE id = ?`
@@ -120,6 +139,6 @@ function eliminaUtente(db, id, autoreId) {
 }
 
 module.exports = {
-  RUOLI_VALIDI, PASSWORD_MINIMA, elencoUtenti, utentiEliminati, trovaUtente, adminAttivi, attivitaAperte,
+  hashVecchi, RUOLI_VALIDI, PASSWORD_MINIMA, elencoUtenti, utentiEliminati, trovaUtente, adminAttivi, attivitaAperte,
   controllaDati, creaUtente, aggiornaUtente, impostaPassword, sbloccaAccesso, impostaAttivo, eliminaUtente,
 };

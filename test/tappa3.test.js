@@ -72,7 +72,7 @@ test("la sessione finisce comunque la notte", async (t) => {
 test("chi cambia lo stato non riceve la notifica; il resto della squadra sì", async (t) => {
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const { cookie } = await accedi(indirizzo, "m.deluca");
-  const s = scadenza(db, "Kone Ibrahim"); // squadra: Carlomusto e De Luca
+  const s = scadenza(db, "Kone Ibrahim"); // incarichi: De Luca, Migliaccio, Carlomusto
   await invia(indirizzo, `/scadenze/${s.id}/stato`, cookie, [["stato", "Da depositare"]]);
   assert.match(notificheDi(db, "d.carlomusto").at(-1).testo, /ha portato lo stato a «Da depositare»/);
   assert.equal(notificheDi(db, "m.deluca").length, 0);
@@ -112,7 +112,7 @@ test("i promemoria si creano una volta sola, anche se il controllo gira più vol
   assert.equal(generaPromemoria(db), 0);
 });
 
-test("scadenza senza squadra: il promemoria va ad Admin ed Editor, con «Da assegnare»", async (t) => {
+test("scadenza da assegnare: il promemoria va ad Admin ed Editor, con «Da assegnare»", async (t) => {
   const { db } = await avviaApp(t, { conDati: true });
   // Spostiamo la scadenza senza squadra a domani
   const s = scadenza(db, "Ferraro Giovanni");
@@ -126,10 +126,10 @@ test("scadenza senza squadra: il promemoria va ad Admin ed Editor, con «Da asse
   assert.ok(!notificheDi(db, "m.deluca").some((x) => x.scadenza_id === s.id)); // collaboratore: no
 });
 
-test("scadenza superata: l'avviso va al referente", async (t) => {
+test("scadenza superata: l'avviso va a chi è di turno", async (t) => {
   const { db } = await avviaApp(t, { conDati: true });
   generaPromemoria(db);
-  const s = scadenza(db, "Okafor Chidi"); // scaduta da 2 giorni, referente Romano
+  const s = scadenza(db, "Okafor Chidi"); // scaduta da 2 giorni, «In elaborazione»: tocca al redattore Romano
   assert.match(notificheDi(db, "l.romano").find((x) => x.scadenza_id === s.id).testo, /^Scaduta da 2 giorni/);
 });
 

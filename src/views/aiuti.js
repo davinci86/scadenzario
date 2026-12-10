@@ -16,25 +16,26 @@ const AIUTI = {
   atto: "Scegli l'atto dal catalogo: l'app calcola da sola il termine con le regole dello studio (decorrenza, giorni, " +
     "sospensione feriale, festivi). Se l'atto non c'è scegli «Altro»: il termine lo indichi tu e l'Admin dovrà verificarlo.",
   categoria: "La categoria raggruppa gli atti per materia (es. Immigrazione). Per un atto del catalogo è già decisa dall'atto; " +
-    "per udienze e atti «Altro» la scegli tu. Dalla categoria dipende la squadra proposta qui sotto.",
+    "per udienze e atti «Altro» la scegli tu. Serve a raggruppare e filtrare le scadenze.",
   decorrenza: "Il giorno da cui parte il conteggio, ad esempio la data di notifica del provvedimento. " +
     "Il nome del campo cambia in base all'atto scelto. Sotto compare subito la scadenza calcolata.",
   termineAltro: "Per un atto fuori catalogo scegli il termine tra quelli proposti, oppure «Forza la data a mano» se la data " +
     "la conosci già. In entrambi i casi la scadenza resta «da verificare» finché l'Admin non la controlla.",
   feriale: "Dal 1° al 31 agosto i termini processuali sono sospesi: quei giorni non si contano e la scadenza slitta in avanti. " +
     "Togli la spunta per gli adempimenti che non si fermano ad agosto.",
-  squadra: "Le persone che lavorano su questa attività: ricevono i promemoria e possono cambiarne lo stato. Se la categoria " +
-    "ha una squadra predefinita è già spuntata, e puoi cambiarla. Se non scegli nessuno resta «Da assegnare» e i promemoria " +
-    "vanno ad Admin ed Editor.",
-  referente: "Il referente ★ è chi ne risponde: riceve l'avviso se la scadenza viene superata. Deve far parte della squadra.",
+  incarichi: "Ogni scadenza ha tre incarichi: il redattore prepara la bozza, il correttore la corregge, chi deposita " +
+    "deposita l'atto. Per un atto del catalogo le persone le ha già decise lo studio e compaiono da sole: puoi cambiarle. " +
+    "Le udienze hanno un solo incarico: chi segue l'udienza. Un campo vuoto resta «da assegnare».",
 
   // ── Scheda della scadenza ──
-  stati: "Lo stato dice a che punto è il lavoro e colora la riga dello scadenzario, come un evidenziatore. " +
+  stati: "Lo stato dice a che punto è il lavoro e di chi è il turno, e colora la riga dello scadenzario come un evidenziatore. " +
     "Quando l'attività è chiusa (es. «Depositato») esce dallo scadenzario e non manda più promemoria.",
   rinvio: "Se l'udienza viene rinviata indica la nuova data: questa diventa «Rinviata» e l'app crea la nuova udienza, " +
-    "con la stessa squadra e collegata a questa.",
-  squadraScheda: "«Coinvolgi» aggiunge una persona, «Togli» la rimuove, «Rendi referente» sposta la ★. Ogni cambio finisce " +
-    "nello storico e chi viene coinvolto riceve una notifica.",
+    "con la stessa persona incaricata e collegata a questa.",
+  incarichiScheda: "Chi prepara la bozza, chi la corregge, chi deposita. «Di turno» indica chi deve fare il prossimo passo, " +
+    "in base allo stato: «In elaborazione» → redattore, «Da correggere» → correttore, «Da depositare» → deposito. " +
+    "Quando cambi lo stato, la persona di turno riceve «Tocca a te». Admin ed Editor possono cambiare le persone: " +
+    "il cambio resta nello storico e chi riceve l'incarico viene avvisato.",
   nota: "La nota resta nello storico della scadenza, con il tuo nome e l'ora: la vede chiunque la apra. " +
     "Per avvisare qualcuno in particolare usa «Segnala a un collega».",
   storico: "Tutto quello che è successo a questa attività: inserimento, stati, assegnazioni, note, correzioni. " +

@@ -18,6 +18,7 @@
 // ─────────────────────────────────────────────────────────────
 const crypto = require("node:crypto");
 const { creaHash, verificaPassword, HASH_FINTO } = require("../auth/password");
+const { controllaPassword } = require("../auth/regole-password");
 const { registra } = require("../db/registro");
 const { configEffettiva, inviaSubito } = require("./posta");
 const { accodaEmail } = require("./email");
@@ -72,7 +73,9 @@ function usaCodice(db, { nomeUtente, codice, nuova, conferma }) {
   const ora = Date.now();
   codice = String(codice ?? "").replace(/\s/g, "");
   nuova = String(nuova ?? "");
-  if (nuova.length < U.PASSWORD_MINIMA) return `La nuova password deve avere almeno ${U.PASSWORD_MINIMA} caratteri.`;
+  // Prima le regole generali (non dipendono dalla persona, non consumano tentativi)
+  const regole = controllaPassword(nuova);
+  if (regole.length) return regole[0];
   if (nuova !== String(conferma ?? "")) return "Le due password non coincidono.";
 
   const utente = utenteDa(db, nomeUtente);
@@ -87,7 +90,10 @@ function usaCodice(db, { nomeUtente, codice, nuova, conferma }) {
     }
     return SBAGLIATO;
   }
-  if (verificaPassword(nuova, utente.password_hash)) return "Scegli una password diversa da quella di prima.";
+  // Codice giusto: ora i controlli sulla persona (nome, password già usate). Il codice resta valido.
+  const problemi = controllaPassword(nuova, { persona: { nome: utente.nome, nomeUtente: utente.nome_utente, email: utente.email },
+    hashVecchi: U.hashVecchi(db, utente.id) });
+  if (problemi.length) return problemi[0];
 
   db.prepare("UPDATE recupero_password SET usato = 1 WHERE id = ?").run(riga.id);
   U.impostaPassword(db, utente.id, nuova, { provvisoria: false }); // chiude tutte le sessioni aperte

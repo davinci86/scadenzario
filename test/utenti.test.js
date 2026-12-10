@@ -6,7 +6,7 @@ const { generaPromemoria } = require("../src/servizi/promemoria");
 
 const id = (db, nomeUtente) => db.prepare("SELECT id FROM utenti WHERE nome_utente = ?").get(nomeUtente).id;
 const nuovoUtente = {
-  nome: "Avv. Sara Neri", titolo: "Avvocato", nome_utente: "s.neri", ruolo: "editor", email: "", password: "provvisoria1",
+  nome: "Avv. Sara Neri", titolo: "Avvocato", nome_utente: "s.neri", ruolo: "editor", email: "", password: "Provvisoria-2026",
 };
 
 test("l'admin crea un utente; al primo accesso deve scegliere la sua password", async (t) => {
@@ -16,23 +16,23 @@ test("l'admin crea un utente; al primo accesso deve scegliere la sua password", 
   assert.equal(r.status, 302);
   assert.match(await (await apri(indirizzo, "/admin/utenti", admin)).text(), /Avv\. Sara Neri/);
 
-  const sara = (await accedi(indirizzo, "s.neri", "provvisoria1")).cookie;
+  const sara = (await accedi(indirizzo, "s.neri", "Provvisoria-2026")).cookie;
   const dash = await apri(indirizzo, "/", sara);
   assert.equal(dash.status, 302);
   assert.equal(dash.headers.get("location"), "/profilo/password");
 
   // Conferma sbagliata: errore
-  assert.equal((await invia(indirizzo, "/profilo/password", sara, { attuale: "provvisoria1", nuova: "nuovapass99", conferma: "altra" })).status, 400);
+  assert.equal((await invia(indirizzo, "/profilo/password", sara, { attuale: "Provvisoria-2026", nuova: "Mia-Password-77", conferma: "altra" })).status, 400);
   // Giusta: si entra
-  assert.equal((await invia(indirizzo, "/profilo/password", sara, { attuale: "provvisoria1", nuova: "nuovapass99", conferma: "nuovapass99" })).status, 302);
+  assert.equal((await invia(indirizzo, "/profilo/password", sara, { attuale: "Provvisoria-2026", nuova: "Mia-Password-77", conferma: "Mia-Password-77" })).status, 302);
   assert.equal((await apri(indirizzo, "/", sara)).status, 200);
-  assert.equal((await accedi(indirizzo, "s.neri", "provvisoria1")).risposta.status, 401);
-  assert.equal((await accedi(indirizzo, "s.neri", "nuovapass99")).risposta.status, 302);
+  assert.equal((await accedi(indirizzo, "s.neri", "Provvisoria-2026")).risposta.status, 401);
+  assert.equal((await accedi(indirizzo, "s.neri", "Mia-Password-77")).risposta.status, 302);
 
   // Il registro annota, ma mai la password
   const registro = db.prepare("SELECT dettaglio FROM registro").all().map((r) => r.dettaglio).join(" ");
   assert.match(registro, /Creato Avv\. Sara Neri/);
-  assert.equal(registro.includes("provvisoria1") || registro.includes("nuovapass99"), false);
+  assert.equal(registro.includes("Provvisoria-2026") || registro.includes("Mia-Password-77"), false);
 });
 
 test("solo l'Admin gestisce gli utenti", async (t) => {
@@ -77,8 +77,8 @@ test("eliminato: sparisce e non entra, ma il suo nome resta nello storico", asyn
   const { db, indirizzo } = await avviaApp(t, { conDati: true });
   const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
   const luca = id(db, "l.romano");
-  // Luca scrive una nota in una sua attività
-  const sua = db.prepare("SELECT scadenza_id AS s FROM squadre WHERE utente_id = ? LIMIT 1").get(luca).s;
+  // Luca scrive una nota in una sua attività aperta (è il redattore)
+  const sua = db.prepare("SELECT id AS s FROM scadenze WHERE cliente = 'Okafor Chidi'").get().s;
   const cookieLuca = (await accedi(indirizzo, "l.romano")).cookie;
   await invia(indirizzo, `/scadenze/${sua}/nota`, cookieLuca, { nota: "Nota scritta da Luca" });
 
@@ -86,12 +86,12 @@ test("eliminato: sparisce e non entra, ma il suo nome resta nello storico", asyn
   assert.equal((await invia(indirizzo, `/admin/utenti/${luca}/elimina`, admin, {})).status, 400);
   assert.equal((await invia(indirizzo, `/admin/utenti/${luca}/elimina`, admin, { conferma: "1" })).status, 302);
 
-  // Non entra più, non è nell'elenco né nelle squadre aperte
+  // Non entra più, non è nell'elenco né negli incarichi delle attività aperte
   assert.equal((await apri(indirizzo, "/", cookieLuca)).status, 302);
   assert.equal((await accedi(indirizzo, "l.romano")).risposta.status, 401);
   const elenco = await (await apri(indirizzo, "/admin/utenti", admin)).text();
   assert.match(elenco, /Utenti eliminati \(1\)/);
-  // (dalle attività già chiuse non viene tolto: lì la squadra è storia)
+  // (dalle attività già chiuse non viene tolto: lì è storia)
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM squadre q JOIN scadenze s ON s.id = q.scadenza_id
     WHERE q.utente_id = ? AND s.stato NOT IN ('Depositato', 'Completato', 'Tenuta', 'Rinviata')`).get(luca).n, 0);
   assert.equal(db.prepare("SELECT email FROM utenti WHERE id = ?").get(luca).email, "");
@@ -99,7 +99,7 @@ test("eliminato: sparisce e non entra, ma il suo nome resta nello storico", asyn
   // Lo storico mostra ancora il suo nome accanto alla sua nota
   const pagina = await (await apri(indirizzo, `/scadenze/${sua}`, admin)).text();
   assert.match(pagina, /Dott\. Luca Romano<\/b> · Nota: Nota scritta da Luca|Dott\. Luca Romano<\/b> · Nota scritta da Luca/);
-  assert.match(pagina, /Tolto dalla squadra: Dott\. Luca Romano \(utente eliminato\)/);
+  assert.match(pagina, /Tolto dagli incarichi \(redattore\): Dott\. Luca Romano \(utente eliminato\)/);
 
   // Il nome utente è di nuovo libero
   assert.equal((await invia(indirizzo, "/admin/utenti", admin, { ...nuovoUtente, nome_utente: "l.romano" })).status, 302);

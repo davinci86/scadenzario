@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 const config = require("./config");
 const { apriDatabase } = require("./db/database");
-const { inserisciUtentiDiProva, inserisciDatiDiProva, inserisciProvaTappa4, inserisciProvaCategorie } = require("./db/seed");
+const { inserisciUtentiDiProva, inserisciDatiDiProva, inserisciProvaTappa4, inserisciProvaIncarichi } = require("./db/seed");
 const { creaApp } = require("./app");
 
 const db = apriDatabase(config.percorsoDb);
@@ -15,7 +15,7 @@ if (config.sviluppo) {
   if (inserisciUtentiDiProva(db)) console.log("Creati gli utenti di prova (password per tutti: demo)");
   if (inserisciDatiDiProva(db)) console.log("Creati il catalogo e le scadenze di prova");
   if (inserisciProvaTappa4(db)) console.log("Creati fascicoli e segnalazioni di prova");
-  if (inserisciProvaCategorie(db)) console.log("Create le squadre di prova delle categorie");
+  if (inserisciProvaIncarichi(db)) console.log("Indicate nel catalogo di prova le persone di ogni atto");
 }
 
 // ── Lavori programmati: promemoria ed email ──

@@ -7,31 +7,32 @@
 const { esc, layout } = require("./html");
 const { aiuto } = require("./aiuti");
 const { TIPI, EVENTI } = require("../dominio/stati");
+const { COMPITI } = require("../dominio/incarichi");
 const config = require("../config");
 
 // Solo il modulo: si usa nella finestra sovrapposta e nella pagina.
 // inFinestra: nella finestra sovrapposta non c'è «Annulla» (si chiude con la ×)
 // terminiAltro: i termini proposti per gli atti fuori catalogo (Impostazioni)
-// categorie e squadre: le categorie e la squadra predefinita di ognuna (Impostazioni → Categorie e squadre)
+// categorie: le categorie (Impostazioni → Categorie)
+// Ogni atto porta con sé le persone decise dal catalogo (data-redattore…):
+// il JavaScript le mette nei tre campi «Chi se ne occupa».
 function moduloNuova(atti, utenti, valori = {}, errori = [],
-  { inFinestra = false, terminiAltro = config.terminiAltro, categorie = [], squadre = {} } = {}) {
+  { inFinestra = false, terminiAltro = config.terminiAltro, categorie = [] } = {}) {
   const v = (campo) => esc(valori[campo] ?? "");
   const tipo = TIPI[valori.tipo] ? valori.tipo : "scadenza";
-  const squadraScelta = new Set([].concat(valori.squadra ?? []).map(String));
   const ferialeAltro = valori.tipo ? valori.feriale_altro === "1" : true; // spuntato di default
 
   // Gli atti raggruppati per materia
   const materie = [...new Set(atti.map((a) => a.materia))];
   const opzioniAtti = materie.map((m) => `<optgroup label="${esc(m)}">${atti.filter((a) => a.materia === m)
-    .map((a) => `<option value="${a.id}" data-tipo="${a.tipo}" data-evento="${esc(EVENTI[a.evento])}" data-regola="${esc(a.regolaTesto)}" data-materia="${esc(a.materia)}"${String(valori.atto) === String(a.id) ? " selected" : ""}>${esc(a.nome)}</option>`)
+    .map((a) => `<option value="${a.id}" data-tipo="${a.tipo}" data-evento="${esc(EVENTI[a.evento])}" data-regola="${esc(a.regolaTesto)}" data-materia="${esc(a.materia)}" data-redattore="${a.redattore_id ?? ""}" data-correttore="${a.correttore_id ?? ""}" data-deposito="${a.deposito_id ?? ""}"${String(valori.atto) === String(a.id) ? " selected" : ""}>${esc(a.nome)}</option>`)
     .join("")}</optgroup>`).join("");
 
   return `
 <h2 class="titolo-finestra">Nuova scadenza</h2>
 ${errori.length ? `<div class="errore" role="alert"><b>Controlla il modulo:</b> ${errori.map(esc).join(" ")}</div>` : ""}
-<form method="post" action="/scadenze" class="pannello modulo-grande" id="nuova" data-nome="Nuova scadenza"${errori.length ? " data-non-salvato" : ""}
-  data-squadre="${esc(JSON.stringify(squadre))}">
-  <input type="hidden" name="squadra_da_categoria" value="${valori.squadra_da_categoria === "0" ? "0" : "1"}">
+<form method="post" action="/scadenze" class="pannello modulo-grande" id="nuova" data-nome="Nuova scadenza"${errori.length ? " data-non-salvato" : ""}>
+  <input type="hidden" name="incarichi_toccati" value="${valori.incarichi_toccati === "1" ? "1" : "0"}">
 
   <fieldset class="campo">
     <legend>Tipo ${aiuto("tipo")}</legend>
@@ -85,12 +86,15 @@ ${errori.length ? `<div class="errore" role="alert"><b>Controlla il modulo:</b> 
   <div class="anteprima" id="anteprima" hidden></div>
 
   <fieldset class="campo">
-    <legend>Chi se ne occupa ${aiuto("squadra")} <span class="facoltativo">(facoltativo: puoi lasciarla da assegnare) · ★ referente</span>${aiuto("referente")}</legend>
-    <p class="nota-squadra" id="nota-squadra" aria-live="polite"></p>
-    <div class="persone">${utenti.map((u) => `
-      <div class="persona">
-        <label class="spunta"><input type="checkbox" name="squadra" value="${u.id}"${squadraScelta.has(String(u.id)) ? " checked" : ""}> ${esc(u.nome)} <span class="tenue">· ${esc(u.titolo)}</span></label>
-        <label class="spunta tenue"><input type="radio" name="referente" value="${u.id}"${String(valori.referente) === String(u.id) ? " checked" : ""}> referente</label>
+    <legend>Chi se ne occupa ${aiuto("incarichi")}</legend>
+    <p class="nota" id="nota-incarichi" aria-live="polite">Per un atto del catalogo le persone si scelgono da sole. Se lasci un campo vuoto, quell'incarico resta da assegnare.</p>
+    <div class="incarichi">${Object.entries(COMPITI).map(([compito, c]) => `
+      <div class="campo incarico" data-compito="${compito}">
+        <label for="incarico_${compito}"><b>${c.nome}</b> <span class="tenue">· ${c.spiega}</span></label>
+        <select id="incarico_${compito}" name="incarico_${compito}">
+          <option value="">— da assegnare —</option>
+          ${utenti.map((u) => `<option value="${u.id}"${String(valori[`incarico_${compito}`]) === String(u.id) ? " selected" : ""}>${esc(u.nome)}</option>`).join("")}
+        </select>
       </div>`).join("")}
     </div>
   </fieldset>

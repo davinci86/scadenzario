@@ -11,10 +11,14 @@ Dallo Scadenzario, **+ Nuova scadenza**. La finestra si chiude solo con la × o 
 # 2. Atto fuori catalogo
 Se l'atto non c'è, scegli **Altro**: indichi tu il termine (tra quelli proposti) oppure **forzi la data a mano**. La scadenza resta **da verificare** e l'Admin riceve l'avviso: solo l'Admin può confermare il termine.
 
-# 3. Categoria e squadra
-- La **categoria** è la materia dell'atto (es. Immigrazione). Per udienze e atti «Altro» la scegli tu.
-- Se la categoria ha una **squadra predefinita**, «Chi se ne occupa» si spunta da solo, con il referente ★. Puoi cambiarla prima di inserire: da quel momento vale la tua scelta.
-- Puoi anche lasciarla vuota: la scadenza resterà «Da assegnare».
+# 3. Categoria
+La **categoria** è la materia dell'atto (es. Immigrazione). Per udienze e atti «Altro» la scegli tu.
 
-# 4. Inserisci
-La scadenza si apre subito nel pannello laterale. Chi è stato assegnato riceve una notifica; lo storico annota se l'assegnazione è avvenuta in automatico (dalla categoria) o a mano.
+# 4. Chi se ne occupa
+- Scegliendo un atto del catalogo, **redattore**, **correttore** e **deposito** si compilano da soli con le persone decise dallo studio per quell'atto. Sopra compare «Proposti dal catalogo per…».
+- Puoi cambiarne uno o tutti prima di inserire: da quel momento decidi tu (con «Rimetti quelli del catalogo» torni indietro).
+- Per un'udienza scegli **chi la segue**; per un atto «Altro» scegli tu le tre persone.
+- Un campo lasciato vuoto resta **da assegnare**.
+
+# 5. Inserisci
+La scadenza si apre subito nel pannello laterale. Ognuno riceve una notifica con il suo incarico; il redattore legge anche «tocca a te». Lo storico annota se le persone vengono dal catalogo o sono state scelte a mano.

@@ -10,10 +10,12 @@ I contatori: quante cose hai da leggere, quante tue scadenze sono superate, quan
 - **Segnalazioni**: i messaggi dei colleghi per te. Restano finché non premi «Letto».
 - **Fascicoli da confermare**: se un collega ti ha consegnato un fascicolo, qui confermi di averlo ricevuto.
 - **Da leggere**: notifiche e promemoria. Restano finché non premi «Letto».
-- **Le mie scadenze** e **Le mie udienze**: quelle in cui fai parte della squadra. La ★ indica dove sei referente.
+- **Tocca a te**: le scadenze in cui il prossimo passo è tuo. Esempio: sei correttore di un ricorso e il redattore lo ha portato a «Da correggere».
+- **Le altre mie scadenze**: quelle in cui hai un incarico, ma non è ancora (o non è più) il tuo turno. Sotto ogni riga c'è scritto il tuo incarico, es. «Sei: correttore».
+- **Le mie udienze**: quelle che segui tu.
 
 # A destra, lo studio
-Admin ed Editor vedono anche il quadro di tutto lo studio, le scadenze da assegnare e «Chi ha cosa».
+Admin ed Editor vedono anche il quadro di tutto lo studio, le scadenze **da assegnare** (manca chi deve fare il prossimo passo) e **Chi ha cosa**: per ogni persona le sue attività aperte, con ▶ dove è di turno.
 
 # Aprire una scadenza
 - **Un clic** su una riga apre il pannello laterale, senza lasciare la pagina.

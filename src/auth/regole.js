@@ -12,8 +12,10 @@ const eAdmin = (utente) => utente.ruolo === "admin";
 
 const inSquadra = (scadenza, utente) => scadenza.squadra.some((p) => p.id === utente.id);
 
-// Cambiare lo stato, coinvolgere colleghi, cambiare referente, scrivere note:
-// Admin ed Editor sempre; gli altri solo dove sono coinvolti.
+// Cambiare lo stato, rinviare un'udienza, scrivere note:
+// Admin ed Editor sempre; gli altri solo dove hanno un incarico
+// (redattore, correttore, deposito o udienza). Cambiare chi ha un
+// incarico invece è solo di Admin ed Editor.
 const puoLavorare = (scadenza, utente) => puoModificare(utente) || inSquadra(scadenza, utente);
 
 // Il registro degli ingressi: l'Admin e chi ha la qualifica di titolare.

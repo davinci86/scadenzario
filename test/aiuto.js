@@ -1,4 +1,9 @@
 // Attrezzi comuni ai test: avviare un'app di prova e "fare finta di essere il browser".
+// La chiave di cifratura dei test sta in una cartella temporanea, mai in dati/.
+if (!process.env.CHIAVE_APP) {
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  process.env.CHIAVE_APP = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "scad-chiave-")), "chiave.key");
+}
 const { apriDatabase } = require("../src/db/database");
 const { inserisciUtentiDiProva, inserisciDatiDiProva } = require("../src/db/seed");
 const { creaApp } = require("../src/app");
@@ -13,14 +18,23 @@ async function avviaApp(t, { conDati = false } = {}) {
   return { db, indirizzo: `http://127.0.0.1:${server.address().port}` };
 }
 
-async function accedi(indirizzo, nomeUtente, password = "demo") {
-  const risposta = await fetch(indirizzo + "/login", {
+// Accede come farebbe una persona. Se risulta già collegata altrove (una sola
+// connessione per persona), conferma di chiudere l'altra: come premere il pulsante.
+// Con { conferma: false } si ferma alla pagina di conferma.
+async function accedi(indirizzo, nomeUtente, password = "demo", { conferma = true } = {}) {
+  const posta = (percorso, campi) => fetch(indirizzo + percorso, {
     method: "POST",
     redirect: "manual",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ nome_utente: nomeUtente, password }),
+    body: new URLSearchParams(campi),
   });
-  const cookie = risposta.headers.get("set-cookie");
+  let risposta = await posta("/login", { nome_utente: nomeUtente, password });
+  if (conferma && risposta.status === 200) {
+    const html = await risposta.text();
+    const attesa = /action="\/login\/conferma"[\s\S]*?name="attesa" value="([^"]+)"/.exec(html)?.[1];
+    if (attesa) risposta = await posta("/login/conferma", { attesa });
+  }
+  const cookie = (risposta.headers.getSetCookie?.() ?? [risposta.headers.get("set-cookie")]).find((c) => c?.startsWith("sessione="));
   return { risposta, cookie: cookie ? cookie.split(";")[0] : null };
 }
 

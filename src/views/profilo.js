@@ -41,6 +41,12 @@ ${errori.length ? `<div class="errore" role="alert">${errori.map(esc).join(" ")}
 <section class="pannello modulo-grande">
   <h2>Password</h2>
   <p><a class="btn" href="/profilo/password">Cambia la password</a></p>
+</section>
+<section class="pannello modulo-grande">
+  <h2>Verifica in due passaggi</h2>
+  <p>${utente.dueFattori ? `<span class="etichetta ok">Attiva</span> All'accesso ti viene chiesto anche il codice del telefono.`
+    : `<span class="etichetta">Non attiva</span> Facoltativa: oltre alla password, un codice dal tuo telefono.`}</p>
+  <p class="spazio-sopra"><a class="btn" href="/profilo/due-passaggi">${utente.dueFattori ? "Gestisci" : "Scopri e attiva"}</a></p>
 </section>`,
   });
 }
