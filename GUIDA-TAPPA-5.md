@@ -520,3 +520,26 @@ guida/085-statistiche.md
 - Comunicazioni: messaggi dei colleghi evidenziati, promemoria automatici più discreti.
 - Agenda: numero di impegni su ogni giorno. Azioni rapide 2 × 2 (con Statistiche).
 - «Altre mie scadenze» chiusa quando è vuota.
+
+## Dati campione
+
+Per provare dashboard e statistiche con un carico realistico, senza dati veri dei clienti:
+
+```
+npm run campione          inserisce i dati campione (ferma prima l'app)
+npm run togli-campione    li toglie tutti, e solo loro
+```
+
+Usa le persone già presenti e distribuisce su di loro gli incarichi. Inserisce circa 300 pratiche
+chiuse negli ultimi 12 mesi (con redazione, correzione e deposito), 80 udienze passate (tenute o
+rinviate) e 50 attività aperte (alcune scadute, 2 udienze con l'esito da registrare, 3 da assegnare,
+2 termini da verificare). Clienti e attività sono inventati. Ogni scadenza campione ha il fascicolo
+`CAMP-…`: è così che si riconoscono e si tolgono. I dati sono uguali a ogni lancio.
+
+**Prima della messa in servizio vanno tolti.** Con la posta in modalità «attiva» i loro promemoria
+arriverebbero alle persone dello studio.
+
+```
+src/strumenti/dati-campione.js
+test/dati-campione.test.js
+```

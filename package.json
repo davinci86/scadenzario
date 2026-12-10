@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
     "dev": "node --watch --disable-warning=ExperimentalWarning src/server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test"
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "campione": "node --disable-warning=ExperimentalWarning src/strumenti/dati-campione.js",
+    "togli-campione": "node --disable-warning=ExperimentalWarning src/strumenti/dati-campione.js --togli"
   },
   "engines": {
     "node": ">=22.13"
