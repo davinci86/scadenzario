@@ -581,5 +581,5 @@ test/dati-campione.test.js
 - «di turno» sostituito ovunque: **Tocca a te** (dashboard personale), **Da gestire** (dashboard dello
   studio, carico di lavoro, statistiche; con spiegazione al passaggio del mouse), **Prossimo intervento**
   (scheda della pratica), **In attesa di altri** (al posto di «Altre mie scadenze»).
-- Tempo del passaggio = da max(inizio della fase, ultima assegnazione di quel compito) al completamento
-  (`assegnazioni` in `eventi()`). **Provvisorio, da confermare con lo studio** (su Trello, Punti da decidere).
+- Tempo del passaggio (deciso): statistiche dello studio dall'inizio della fase (`giorniFase`);
+  statistiche di una persona da max(inizio della fase, ultima assegnazione di quel compito) (`giorni`).

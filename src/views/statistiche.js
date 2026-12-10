@@ -175,7 +175,7 @@ ${nessuno ? `<div class="st-avviso">Nel periodo scelto non ci sono ancora pratic
     <p class="st-sotto">Chiuse entro il termine o dopo. Una pratica conta una volta sola, anche se ci hanno lavorato più persone.</p>
     ${graficoPuntualita(st.chiuseMesi, "pratiche")}</section>
   <section class="st-box"><h2>Tempo medio per passaggio <small>periodo scelto</small></h2>
-    <p class="st-sotto">Dall'inizio della fase (o dall'assegnazione, se la persona è arrivata dopo) a quando viene completata. È il tempo trascorso, non le ore effettivamente lavorate.</p>
+    <p class="st-sotto">Dall'inizio della fase (per la redazione, dall'inserimento nello Scadenzario) a quando viene completata. È il tempo trascorso, non le ore effettivamente lavorate.</p>
     ${tempiPerPassaggio(st.tempi)}
     <div class="st-ind">
       <span><small>Riaperte</small><b>${st.riaperte}</b><em>pratiche chiuse e poi riaperte</em></span>
@@ -217,7 +217,7 @@ ${p.completati ? "" : `<div class="st-avviso">Nel periodo scelto non ci sono anc
     <p class="st-sotto">Redazioni, correzioni e depositi completati, entro il termine della pratica o dopo.</p>
     ${graficoPuntualita(p.mesi, "passaggi")}</section>
   <section class="st-box"><h2>Tempi operativi <small>periodo scelto</small></h2>
-    <p class="st-sotto">Dall'inizio della fase (o dall'assegnazione, se la persona è arrivata dopo) a quando viene completata. È il tempo trascorso, non le ore effettivamente lavorate.</p>
+    <p class="st-sotto">Da quando la persona ha ricevuto l'incarico a quando la fase viene completata. È il tempo trascorso, non le ore effettivamente lavorate.</p>
     ${tempiPerPassaggio({ redattore: p.per.redattore.tempo, correttore: p.per.correttore.tempo, deposito: p.per.deposito.tempo })}</section>
 </div>
 <div class="st-riga">

@@ -70,7 +70,7 @@ test("le udienze restano fuori da passaggi, tempi e puntualità: si contano a pa
   assert.equal(statisticheStudio(db, 3).udienze.tenute, 1);
 });
 
-test("il tempo del passaggio parte dall'assegnazione, se la persona è arrivata dopo l'inizio della fase", async (t) => {
+test("tempi: per la persona dall'assegnazione, per lo studio dall'inserimento", async (t) => {
   const { db, indirizzo } = await avviaApp(t);
   const s = creaScadenza(db, { tipo: "scadenza", cliente: "Senza redattore", attivita: "Ricorso", data: aggiungiGiorni(oggi(), 20), stato: "In elaborazione" },
     {}, id(db, "d.carlomusto"));
@@ -81,8 +81,10 @@ test("il tempo del passaggio parte dall'assegnazione, se la persona è arrivata 
   await invia(indirizzo, `/scadenze/${s}/stato`, esposito, [["stato", "Da correggere"]]);
   const p = statistichePersona(db, 3, id(db, "g.esposito"));
   assert.equal(p.per.redattore.completati, 1);
-  assert.ok(p.per.redattore.tempo < 1, `tempo ${p.per.redattore.tempo}: non deve contare i 10 giorni senza redattore`);
-  assert.ok(statisticheStudio(db, 3).senzaAssegnazione >= 9.9);
+  assert.ok(p.per.redattore.tempo < 1, `tempo ${p.per.redattore.tempo}: per la persona non contano i 10 giorni senza redattore`);
+  const st = statisticheStudio(db, 3);
+  assert.ok(st.tempi.redattore >= 9.9, `tempo ${st.tempi.redattore}: per lo studio si conta dall'inserimento`);
+  assert.ok(st.senzaAssegnazione >= 9.9);
 });
 
 test("il periodo si conta in giorni, il confronto con gli stessi giorni prima", () => {

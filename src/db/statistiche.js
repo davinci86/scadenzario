@@ -20,12 +20,13 @@
 //   • PASSAGGIO: una persona completa il suo turno e manda avanti la
 //     pratica (es. «In elaborazione» → «Da correggere» completa la
 //     redazione). Va a chi ha cambiato lo stato.
-//   • TEMPO DEL PASSAGGIO: dall'inizio della fase (inserimento o cambio di
-//     stato precedente) al completamento; se la persona è stata assegnata
-//     DOPO (la pratica era senza incaricato, o l'incarico è passato a un
-//     altro), dal momento dell'assegnazione: il tempo senza nessuno non
-//     va sul conto di chi arriva dopo. REGOLA PROVVISORIA, da confermare con lo
-//     studio: per tornare a quella di prima basta usare solo inizioTurno (vedi «da» sotto).
+//   • TEMPO DEL PASSAGGIO (deciso con Luigi Grillo):
+//       – statistiche dello STUDIO: dall'inizio della fase (per la redazione,
+//         dall'inserimento nello Scadenzario) al completamento;
+//       – statistiche di una PERSONA: dal momento in cui ha ricevuto
+//         l'incarico, se è arrivato dopo l'inizio della fase (pratica rimasta
+//         senza incaricato, o passata da un collega a un altro).
+//     Con l'assegnazione automatica dal catalogo i due momenti coincidono quasi sempre.
 //   • RIAPERTA: una pratica chiusa che torna a uno stato aperto.
 //   • ARRETRATO: le attività operative che, a fine mese, avevano il
 //     termine superato e non erano ancora chiuse.
@@ -125,9 +126,11 @@ function eventi(db) {
     if ((fase[dopo] ?? -1) > (fase[prima] ?? 99)) {
       const compito = turnoDi(s.tipo, prima);
       if (compito && r.utente_id) {
-        const da = Math.max(inizioTurno.get(s.id), assegnazioni.get(`${s.id}:${compito}`) ?? 0);
+        const inizioFase = inizioTurno.get(s.id);
+        const daAssegnazione = Math.max(inizioFase, assegnazioni.get(`${s.id}:${compito}`) ?? 0);
         passaggi.push({ utente: r.utente_id, compito, giorno, entro: giorno <= s.data, materia,
-          giorni: Math.max(0, (r.quando - da) / 86400000) });
+          giorniFase: Math.max(0, (r.quando - inizioFase) / 86400000),      // per lo studio
+          giorni: Math.max(0, (r.quando - daAssegnazione) / 86400000) });  // per la persona
       }
     }
     if (dopo === CHIUSURA[s.tipo]) chiusure.set(s.id, { giorno, entro: giorno <= s.data, margine: giorniTra(giorno, s.data), materia });
@@ -145,17 +148,18 @@ const percentuale = (parte, tutto) => (tutto ? Math.round((parte / tutto) * 100)
 // I passaggi OPERATIVI (senza udienze) di una persona, o di tutti (utente = null),
 // con i filtri facoltativi per fase e materia
 function riepilogoPassaggi(passaggi, periodo, mesi, { utente = null, compito = null, materia = null } = {}) {
+  const tempoDi = (p) => (utente == null ? p.giorniFase : p.giorni);
   const ok = (p) => OPERATIVI.includes(p.compito) && (utente == null || p.utente === utente)
     && (!compito || p.compito === compito) && (!materia || p.materia === materia);
   const nel = passaggi.filter((p) => ok(p) && dentro(p.giorno, periodo));
   const per = {};
   for (const c of OPERATIVI) {
     const q = nel.filter((p) => p.compito === c);
-    per[c] = { completati: q.length, entro: q.filter((p) => p.entro).length, tempo: media(q.map((p) => p.giorni)) };
+    per[c] = { completati: q.length, entro: q.filter((p) => p.entro).length, tempo: media(q.map(tempoDi)) };
   }
   const entro = nel.filter((p) => p.entro).length;
   return {
-    completati: nel.length, entro, puntualita: percentuale(entro, nel.length), tempo: media(nel.map((p) => p.giorni)), per,
+    completati: nel.length, entro, puntualita: percentuale(entro, nel.length), tempo: media(nel.map(tempoDi)), per,
     mesi: mesi.map((m) => { const q = passaggi.filter((p) => ok(p) && nelMese(p.giorno, m, periodo)); const e = q.filter((p) => p.entro).length; return { ...m, entro: e, dopo: q.length - e }; }),
   };
 }
