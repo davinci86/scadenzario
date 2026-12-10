@@ -1,15 +1,16 @@
 // ─────────────────────────────────────────────────────────────
 // IMPOSTAZIONI (solo Admin): le pagine
 //   Catalogo degli atti · un atto · Modifica dei termini
-//   Festività e chiusure · Valori predefiniti
+//   Festività e chiusure · Valori predefiniti · Posta in uscita
 // ─────────────────────────────────────────────────────────────
 const { esc, layout } = require("./html");
 const { EVENTI } = require("../dominio/stati");
 const { formatta, formattaMomento, oggi } = require("../dominio/date");
 const { MOTIVI } = require("../db/catalogo");
 const { VALORI } = require("../servizi/impostazioni");
+const { MODALITA, SICUREZZA } = require("../servizi/posta");
 
-const SCHEDE = [["", "Catalogo degli atti"], ["categorie", "Categorie e squadre"], ["festivita", "Festività e chiusure"], ["valori", "Valori predefiniti"]];
+const SCHEDE = [["", "Catalogo degli atti"], ["categorie", "Categorie e squadre"], ["festivita", "Festività e chiusure"], ["valori", "Valori predefiniti"], ["posta", "Posta in uscita"]];
 const TIPO = { scadenza: "Scadenza", adempimento: "Adempimento" };
 
 function cornice(utente, { titolo, scheda = null, contenuto, fatto = "", errore = "" }) {
@@ -307,4 +308,73 @@ function paginaValori(utente, { imp, fatto, errore }) {
 </form>` });
 }
 
-module.exports = { paginaCatalogo, paginaAtto, paginaCambio, paginaCategorie, paginaEliminaCategoria, paginaFestivita, paginaValori };
+// ── Posta in uscita ──────────────────────────────────────────
+// La password non viene MAI rimandata alla pagina: si vede solo se è impostata.
+function paginaPosta(utente, { posta, coda, fatto, errore }) {
+  const v = (k) => esc(posta[k] ?? "");
+  const spiegaModalita = {
+    spenta: "Nessuna email parte. Restano in coda e partono quando attivi l'invio.",
+    prova: "Tutte le email vanno all'indirizzo di prova qui sotto, con l'oggetto «[PROVA per …]». Le persone dello studio non ricevono niente.",
+    attiva: "Le email partono verso gli indirizzi delle persone dello studio.",
+  };
+  // Se c'è già il messaggio dell'ultima azione, non ripetiamo lo stesso errore
+  const stato = errore ? ""
+    : posta.ultimoErrore
+    ? `<p class="errore" role="alert">Ultimo problema: ${esc(posta.ultimoErrore)}</p>`
+    : posta.ultimoOk ? `<p class="avviso">Ultimo invio riuscito: ${esc(formattaMomento(posta.ultimoOk))}</p>` : "";
+  return cornice(utente, { titolo: "Impostazioni", scheda: "posta", fatto, errore, contenuto: `
+${stato}
+<form method="post" action="/admin/impostazioni/posta" class="pannello modulo-grande" data-nome="Posta in uscita" autocomplete="off">
+  <h2>Modalità</h2>
+  <div class="radios">${Object.entries(MODALITA).map(([k, nome]) => `
+    <label class="radio"><input type="radio" name="modalita" value="${k}"${posta.modalita === k ? " checked" : ""} required>
+      <span><b>${esc(nome.split(":")[0])}</b> ${spiegaModalita[k]}</span></label>`).join("")}
+  </div>
+  <div class="campo"><label for="indirizzo_prova">Indirizzo di prova</label>
+    <input id="indirizzo_prova" name="indirizzo_prova" type="email" value="${v("indirizzoProva")}" placeholder="es. il tuo indirizzo">
+    <p class="nota">Serve solo in modalità Prova.</p></div>
+
+  <h2>Server di posta (SMTP)</h2>
+  <p class="nota">Questi dati li dà chi gestisce la casella email (o il provider: Aruba, Gmail, Outlook…).
+  L'app si collega solo in uscita: nessuno da Internet può entrare.</p>
+  <div class="campo"><label for="host">Indirizzo del server</label>
+    <input id="host" name="host" value="${v("host")}" placeholder="es. smtps.aruba.it o smtp.gmail.com"></div>
+  <div class="campo"><label for="porta">Porta</label>
+    <input id="porta" name="porta" type="number" min="1" max="65535" class="numero-corto" value="${v("porta")}" required></div>
+  <div class="campo"><label for="sicurezza">Sicurezza della connessione</label>
+    <select id="sicurezza" name="sicurezza">${Object.entries(SICUREZZA).map(([k, nome]) =>
+      `<option value="${k}"${posta.sicurezza === k ? " selected" : ""}>${esc(nome)}</option>`).join("")}</select></div>
+  <div class="campo"><label for="utente">Nome utente della casella</label>
+    <input id="utente" name="utente" value="${v("utente")}" autocomplete="off" placeholder="di solito l'indirizzo email completo"></div>
+  <div class="campo"><label for="password">Password della casella</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" maxlength="200"
+      placeholder="${posta.haPassword ? "Password impostata: lascia vuoto per non cambiarla" : "Nessuna password impostata"}">
+    ${posta.passwordIllegibile ? `<p class="errore">La password salvata non si riesce a leggere (la chiave è cambiata): scrivila di nuovo.</p>` : ""}
+    ${posta.haPassword ? `<label class="radio"><input type="checkbox" name="togli_password" value="1"><span>Togli la password salvata</span></label>` : ""}
+    <p class="nota">Viene salvata cifrata e non si vede più. Con Gmail serve una «password per le app»
+    (Account Google → Sicurezza → Verifica in due passaggi → Password per le app), non la password normale.</p></div>
+  <div class="campo"><label for="mittente">Mittente</label>
+    <input id="mittente" name="mittente" value="${v("mittente")}" placeholder="es. Scadenzario &lt;scadenzario@studio.it&gt;" required>
+    <p class="nota">Molti server accettano solo il proprio indirizzo come mittente.</p></div>
+  <div class="azioni"><button class="btn pri">Salva</button></div>
+</form>
+
+<form method="post" action="/admin/impostazioni/posta/prova" class="pannello modulo-grande">
+  <h2>Prova l'invio</h2>
+  <p class="nota">Manda subito un'email di prova a questo indirizzo, qualunque sia la modalità. Prima salva i dati qui sopra.</p>
+  <div class="campo"><label for="prova_a">Manda a</label>
+    <input id="prova_a" name="indirizzo" type="email" value="${v("indirizzoProva")}" required></div>
+  <div class="azioni"><button class="btn">Invia un'email di prova</button></div>
+</form>
+
+<section class="pannello">
+  <h2>Email in coda</h2>
+  <p>In attesa: <b>${coda.inCoda}</b> · Inviate: <b>${coda.inviate}</b> · Non spedite: <b>${coda.conErrore}</b></p>
+  <p class="nota">Il programma prova a spedire quelle in attesa a intervalli regolari.
+  Se ne hai accumulate durante le prove e non vuoi che partano, toglile dalla coda (restano nel database, segnate come non spedite).</p>
+  ${coda.inCoda ? `<form method="post" action="/admin/impostazioni/posta/coda/svuota" class="azioni">
+    <button class="btn">Togli dalla coda le ${coda.inCoda} email in attesa</button></form>` : ""}
+</section>` });
+}
+
+module.exports = { paginaCatalogo, paginaAtto, paginaCambio, paginaCategorie, paginaEliminaCategoria, paginaFestivita, paginaValori, paginaPosta };

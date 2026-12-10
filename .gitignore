@@ -10,3 +10,6 @@ dati/
 
 # Immagini e file che Claude invia in chat (non fanno parte del codice)
 Claude outputs/
+
+# Chiavi di cifratura (es. chiave-posta.key): mai nel repository
+*.key

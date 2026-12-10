@@ -79,6 +79,21 @@ function aggiornaTabelle(db) {
       UNION SELECT materia FROM scadenze WHERE materia <> '';`);
   // Dalla Tappa 5: per quanti giorni tenere ogni tipo di backup (lo decide l'Admin)
   db.exec("CREATE TABLE IF NOT EXISTS impostazioni_backup (tipo TEXT PRIMARY KEY, giorni INTEGER NOT NULL)");
+  // Posta in uscita (Impostazioni → Posta in uscita). Una sola riga.
+  // La password della casella è CIFRATA (vedi src/servizi/posta.js).
+  db.exec(`CREATE TABLE IF NOT EXISTS impostazioni_posta (
+      id               INTEGER PRIMARY KEY CHECK (id = 1),
+      host             TEXT NOT NULL DEFAULT '',
+      porta            INTEGER NOT NULL DEFAULT 587,
+      sicurezza        TEXT NOT NULL DEFAULT 'starttls',   -- starttls | ssl | nessuna
+      utente           TEXT NOT NULL DEFAULT '',
+      password_cifrata TEXT,                               -- mai in chiaro
+      mittente         TEXT NOT NULL DEFAULT '',
+      modalita         TEXT NOT NULL DEFAULT 'spenta',     -- spenta | prova | attiva
+      indirizzo_prova  TEXT NOT NULL DEFAULT '',
+      ultimo_ok        INTEGER,
+      ultimo_errore    TEXT
+    )`);
   // Dalla Tappa 5: i valori predefiniti scelti dall'Admin (promemoria, termini…)
   // e lo storico di ogni atto del catalogo (chi ha cambiato cosa, perché, da quando)
   db.exec(`
@@ -110,7 +125,7 @@ function aggiornaTabelle(db) {
 // backup: se è uguale, non è cambiato niente e il backup non serve.
 // Registro, sessioni, email in coda, presenze e impostazioni dei backup
 // non contano: non tornano indietro con un ripristino.
-const NON_NEI_BACKUP = ["registro", "sessioni", "email", "presenze", "modifiche", "impostazioni_backup"];
+const NON_NEI_BACKUP = ["registro", "sessioni", "email", "presenze", "modifiche", "impostazioni_backup", "impostazioni_posta"];
 
 function contaModifiche(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS modifiche (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL);

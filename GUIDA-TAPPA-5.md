@@ -235,3 +235,42 @@ un livello di permessi, né coincidere con il titolare. Ora:
 Nel codice il ruolo base resta `collab` (cambia solo il nome mostrato, in `src/views/html.js`).
 Nei dati di prova il titolare ora è l'Avv. Luigi Migliaccio (Editor) e l'Avv. Marco De Luca è un
 collaboratore esterno con ruolo Utente.
+
+# Posta in uscita (Impostazioni → Posta in uscita)
+
+Prima i dati del server di posta si mettevano solo nelle variabili d'ambiente (`SMTP_HOST`…).
+Ora l'Admin li sceglie da una pagina, insieme alla **modalità**:
+
+- **Spenta**: le email restano in coda (è il punto di partenza: niente parte per sbaglio);
+- **Prova**: ogni email va **solo** all'indirizzo di prova, con l'oggetto «[PROVA per destinatario]».
+  Serve a provare l'invio con utenti veri senza scrivere a nessuno;
+- **Attiva**: invio normale.
+
+Se la pagina non è mai stata salvata valgono ancora le variabili d'ambiente.
+
+## La password della casella
+
+Le password degli utenti non sono mai salvate: c'è solo un'impronta (scrypt), da cui non si
+risale alla password. La password della **casella email** invece l'app deve poterla rileggere
+per spedire, quindi è **cifrata** (AES-256-GCM). La chiave sta in un file a parte,
+`dati/chiave-posta.key`, creato da solo al primo uso (fuori da Git). Chi ha solo il database
+o un backup non può leggerla. La pagina non la mostra mai: si può solo sostituire o togliere.
+
+Se il file della chiave si perde, basta riscrivere la password nella pagina.
+
+## Se il server non risponde
+
+Se il server è irraggiungibile o rifiuta la password, le email **non si perdono**: restano in
+coda e si riprova al giro successivo. L'ultimo problema si vede in cima alla pagina.
+
+## Nel codice
+
+```
+src/servizi/posta.js       modalità, cifratura, email di prova, coda
+src/servizi/email.js       inviaEmailInCoda usa le impostazioni della pagina
+src/db/database.js         tabella impostazioni_posta (esclusa dai backup)
+src/views/impostazioni.js  paginaPosta
+src/routes/impostazioni.js /admin/impostazioni?scheda=posta e le POST
+guida/24-posta.md
+test/posta.test.js
+```

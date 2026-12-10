@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────
 // ROTTE DELLE IMPOSTAZIONI (solo Admin)
-//   GET  /admin/impostazioni                    catalogo (?scheda=festivita | valori)
+//   GET  /admin/impostazioni                    catalogo (?scheda=festivita | valori | posta)
 //   GET  /admin/impostazioni/atti/nuovo         modulo per un nuovo atto
 //   POST /admin/impostazioni/atti               crea l'atto
 //   GET  /admin/impostazioni/atti/:id           modulo di un atto
@@ -10,6 +10,9 @@
 //   POST /admin/impostazioni/chiusure           aggiunge una chiusura
 //   POST /admin/impostazioni/chiusure/togli     toglie una chiusura
 //   POST /admin/impostazioni/valori             valori predefiniti
+//   POST /admin/impostazioni/posta              posta in uscita (server, modalità)
+//   POST /admin/impostazioni/posta/prova        manda subito un'email di prova
+//   POST /admin/impostazioni/posta/coda/svuota  toglie dalla coda le email in attesa
 //   GET  /api/regola                            anteprima a parole mentre si compila un atto
 // ─────────────────────────────────────────────────────────────
 const express = require("express");
@@ -19,6 +22,7 @@ const { regolaAParole, calcolaTermine, FESTE_FISSE, pasqua } = require("../domin
 const D = require("../dominio/date");
 const { leggiImpostazioni, salvaImpostazioni } = require("../servizi/impostazioni");
 const { faiBackup } = require("../servizi/backup");
+const P = require("../servizi/posta");
 const { richiediRuolo } = require("../auth/permessi");
 const V = require("../views/impostazioni");
 const Cat = require("../db/categorie");
@@ -46,6 +50,7 @@ function rotteImpostazioni(db) {
     if (req.query.scheda === "categorie") {
       return res.send(V.paginaCategorie(req.utente, { categorie: Cat.elencoCategorie(db), persone: utentiAttivi(db), ...messaggi(req) }));
     }
+    if (req.query.scheda === "posta") return res.send(V.paginaPosta(req.utente, { posta: P.leggiPosta(db), coda: P.statoCoda(db), ...messaggi(req) }));
     if (req.query.scheda === "valori") return res.send(V.paginaValori(req.utente, { imp: leggiImpostazioni(db), ...messaggi(req) }));
     res.send(V.paginaCatalogo(req.utente, { atti: C.elencoCatalogo(db), ...messaggi(req) }));
   });
@@ -186,6 +191,22 @@ function rotteImpostazioni(db) {
   router.post("/admin/impostazioni/valori", soloAdmin, (req, res) => {
     const errore = salvaImpostazioni(db, req.body ?? {}, req.utente.id);
     vai(res, "/admin/impostazioni?scheda=valori", errore ? "errore" : "fatto", errore || "Valori salvati.");
+  });
+
+  // ── Posta in uscita ──
+  const POSTA = "/admin/impostazioni?scheda=posta";
+  router.post("/admin/impostazioni/posta", soloAdmin, (req, res) => {
+    const errore = P.salvaPosta(db, req.body ?? {}, req.utente.id);
+    vai(res, POSTA, errore ? "errore" : "fatto", errore || "Posta in uscita salvata.");
+  });
+  router.post("/admin/impostazioni/posta/prova", soloAdmin, async (req, res) => {
+    const indirizzo = String(req.body?.indirizzo ?? "").trim();
+    const esito = await P.inviaEmailDiProva(db, indirizzo, req.utente.id);
+    vai(res, POSTA, esito.ok ? "fatto" : "errore", esito.ok ? `Email di prova inviata a ${indirizzo}: controlla la casella (anche lo spam).` : esito.errore);
+  });
+  router.post("/admin/impostazioni/posta/coda/svuota", soloAdmin, (req, res) => {
+    const n = P.svuotaCoda(db, req.utente.id);
+    vai(res, POSTA, "fatto", `${n} ${n === 1 ? "email tolta" : "email tolte"} dalla coda.`);
   });
 
   return router;
