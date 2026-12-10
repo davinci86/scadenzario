@@ -446,3 +446,32 @@ src/views/due-passaggi.js   le pagine del profilo
 src/servizi/backup.js       backup cifrati
 test/accesso-sicuro.test.js
 ```
+
+## La nuova dashboard (dal documento di revisione)
+
+Prima di cambiarla: tag Git `prima-della-nuova-dashboard`. Per tornare indietro
+basta ripristinare i file elencati sotto da quel tag.
+
+- **Due dashboard**: dello studio (`puoModificare(u) || u.titolare`) e personale.
+- **Schede KPI cliccabili** (`data-filtro`): mostrano l'elenco corrispondente sotto,
+  `aria-pressed` sulla scheda attiva. Logica in `public/js/dashboard.js`
+  (delega sul documento, perché `pannelli.js` sostituisce l'HTML quando aggiorna).
+- **Richiede il tuo intervento**: unione di scadute, da assegnare, da verificare,
+  udienze entro domani; ordinate per data e ora.
+- **Etichette separate**: urgenza, stato, assegnazione, verifica. Barretta di avanzamento.
+- **Comunicazioni raggruppate per pratica**: `POST /notifiche/scadenza/:id/lette` segna
+  lette tutte le notifiche di quella scadenza. «Letto» non risolve la criticità.
+- **Carico di lavoro**: tabella per persona (attività, di turno, scadute, situazione).
+- **Agenda a calendario**: mese con `?mese=AAAA-MM`, giorni di chiusura dal catalogo.
+- **Caratteri**: Inter e Libre Baskerville (licenza OFL) in `public/fonts`, senza Internet.
+- Palette del documento: nuove variabili `--blu`, `--verde`, `--rosso-tenue` (chiaro e scuro).
+
+```
+src/views/dashboard.js      la pagina (riscritta)
+src/routes/pagine.js        i dati della dashboard
+src/routes/notifiche.js     «Letto» per pratica
+public/js/dashboard.js      schede e calendario
+public/stile.css            sezione «DASHBOARD (nuova versione)» + @font-face
+public/fonts/               i caratteri
+src/views/tutorial.js       il giro guidato punta ai nuovi blocchi (data-tour)
+```

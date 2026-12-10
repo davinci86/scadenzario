@@ -16,6 +16,7 @@ const { ricevute } = require("../db/segnalazioni");
 const { daConfermare } = require("../db/fascicoli");
 const { leggiImpostazioni } = require("../servizi/impostazioni");
 const { presenzeDelGiorno } = require("../db/presenze");
+const { chiusure } = require("../db/atti");
 const { ultimeEmail } = require("../servizi/email");
 const { registra } = require("../db/registro");
 const { eValida, oggi } = require("../dominio/date");
@@ -38,30 +39,39 @@ function rottePagine(db) {
   const router = express.Router();
 
   // La dashboard: per chiunque abbia fatto l'accesso.
+  // Admin, Editor e titolari vedono quella dello STUDIO; gli altri quella PERSONALE.
   router.get("/", richiediAccesso, (req, res) => {
     const u = req.utente;
+    const oggiT = oggi();
+    const mese = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.mese ?? "")) ? req.query.mese : oggiT.slice(0, 7);
     const mie = elencoScadenze(db, { persona: u.id });
     const dati = {
       mie,
-      udienze: mie.filter((s) => s.tipo === "udienza"),
-      // Le notifiche delle segnalazioni non si ripetono qui: hanno il loro pannello
+      mese,
+      chiusure: chiusure(db),
+      admin: eAdmin(u),
+      puoInserire: puoModificare(u),
+      // Le comunicazioni: notifiche (raggruppate nella pagina), segnalazioni, fascicoli da confermare
       daLeggere: notificheDi(db, u.id, { soloDaLeggere: true, limite: 50 }).filter((n) => n.tipo !== "segnalazione"),
       segnalazioni: ricevute(db, u.id, { soloDaLeggere: true, limite: 20 }),
       fascicoliDaConfermare: daConfermare(db, u.id),
-      giorniFascicoli: leggiImpostazioni(db).giorniFascicoloFuori,
-      colleghi: utentiAttivi(db),
-      // Solo per l'Admin
-      daVerificare: eAdmin(u) ? elencoScadenze(db, { daVerificare: true }) : null,
     };
-    // Solo per chi può assegnare: scadenze dove manca chi è di turno, quadro dello studio, chi ha cosa
-    if (puoModificare(u)) {
+    if (puoModificare(u) || u.titolare) {
       const aperte = elencoScadenze(db, {});
-      dati.daAssegnare = aperte.filter(daAssegnare);
-      dati.studio = { aperte: aperte.length, scadute: aperte.filter((s) => giorniDaOggi(s.data) < 0) };
-      dati.chiHaCosa = utentiAttivi(db).map((persona) => ({
-        persona,
-        scadenze: aperte.filter((s) => s.squadra.some((p) => p.id === persona.id)),
-      }));
+      const g = (s) => giorniDaOggi(s.data, oggiT);
+      const scadute = aperte.filter((s) => g(s) < 0);
+      const scoperte = aperte.filter(daAssegnare);
+      const daVerificare = aperte.filter((s) => s.da_verificare);
+      const udienze = aperte.filter((s) => s.tipo === "udienza" && g(s) >= 0 && g(s) <= 7);
+      // Le criticità: scadute, scoperte, da verificare, udienze di oggi e domani.
+      const criticita = [...new Set([...scadute, ...scoperte, ...daVerificare, ...udienze.filter((s) => g(s) <= 1)])]
+        .sort((a, b) => a.data.localeCompare(b.data) || (a.ora ?? "").localeCompare(b.ora ?? "")); // le scadute hanno le date più vecchie: vengono prima
+      // Il carico di ognuno: attività con un incarico, quante di turno, quante scadute
+      const carico = utentiAttivi(db).map((persona) => {
+        const sue = aperte.filter((s) => s.squadra.some((p) => p.id === persona.id));
+        return { persona, attivita: sue.length, turno: sue.filter((s) => s.diTurno?.id === persona.id).length, scadute: sue.filter((s) => g(s) < 0).length };
+      }).sort((a, b) => b.scadute - a.scadute || b.turno - a.turno || b.attivita - a.attivita || a.persona.nome.localeCompare(b.persona.nome));
+      dati.studio = { aperte, scadute, daAssegnare: scoperte, daVerificare, udienze, criticita, carico, eventi: aperte };
     }
     // Il tutorial: al primo accesso, oppure se richiesto ("Rivedi il tutorial")
     dati.tutorial = req.query.tutorial === "1" || !u.tutorialVisto;

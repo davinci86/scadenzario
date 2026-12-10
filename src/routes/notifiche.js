@@ -51,6 +51,14 @@ function rotteNotifiche(db) {
     fatto(req, res);
   });
 
+  // Tutte le notifiche di una pratica insieme (nella dashboard sono raggruppate).
+  // «Letto» toglie il messaggio: la pratica e le sue criticità restano come sono.
+  router.post("/notifiche/scadenza/:id/lette", richiediAccesso, (req, res) => {
+    db.prepare("UPDATE notifiche SET letta = ? WHERE utente_id = ? AND scadenza_id = ? AND letta IS NULL")
+      .run(Date.now(), req.utente.id, Number(req.params.id));
+    fatto(req, res);
+  });
+
   router.post("/notifiche/:id/letta", richiediAccesso, (req, res) => {
     N.segnaLetta(db, Number(req.params.id), req.utente.id);
     fatto(req, res);

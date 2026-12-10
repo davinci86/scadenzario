@@ -19,26 +19,41 @@ function passiTutorial(utente) {
     { titolo: `Benvenuto nello Scadenzario, ${nome}`,
       testo: "Ogni scadenza ha tre persone: chi scrive la bozza (redattore), chi la corregge (correttore), chi la deposita. " +
         "Lo stato dice a chi tocca. In questo giro vedi dove trovi il tuo turno e come passarlo al collega. Frecce per muoverti, Esc per chiudere." },
-    { dove: ".testata-dash .contatori", titolo: "Ogni mattina parti da qui",
-      testo: "«Scadute» in rosso: una scadenza in cui hai un incarico è superata e non è ancora chiusa, aprila subito. " +
-        "«Entro 7 giorni» in ambra: sono quelle da mettere in agenda questa settimana." },
-    { dove: "[data-tour='tocca']", titolo: "Tocca a te",
-      testo: "Qui ci sono le scadenze in cui il prossimo passo è tuo. Esempio: sei correttore di un ricorso; quando il redattore " +
-        "finisce la bozza e porta lo stato a «Da correggere», il ricorso compare qui e ti arriva la notifica «Tocca a te: correggere la bozza». " +
-        "Un clic lo apre di lato." },
+    // ── Dashboard dello studio (Admin, Editor e titolari) ──
+    { dove: "[data-gruppo='studio']", titolo: "I numeri dello studio",
+      testo: "Cinque schede: scadenze aperte, scadute, da assegnare, da verificare e udienze dei prossimi 7 giorni. " +
+        "Sono cliccabili: un clic mostra sotto l'elenco di quel numero, un secondo clic torna alle criticità." },
+    { dove: "[data-tour='criticita']", titolo: "Richiede il tuo intervento",
+      testo: "Qui c'è solo quello che ha bisogno di qualcuno: scadute, senza persona di turno, termini da verificare, udienze di oggi e domani. " +
+        "Per ognuna leggi lo stato, l'urgenza e chi manca; il pulsante a destra apre la scheda di lato." },
+    { dove: "[data-tour='carico']", titolo: "Il carico di lavoro",
+      testo: "Una riga per persona: quante attività ha, quante tocca a lei adesso e quante sono scadute. " +
+        "Un clic sul nome apre lo scadenzario filtrato su di lei." },
+    { dove: "[data-tour='mie']", titolo: "Le tue attività",
+      testo: "Le scadenze in cui hai un incarico tu sono qui sotto, chiuse in una tendina per non occupare spazio." },
+    // ── Dashboard personale ──
+    { dove: "[data-gruppo='mie']", titolo: "Ogni mattina parti da qui",
+      testo: "«Tocca a te»: il prossimo passo è tuo. «Scadute» in rosso: un termine superato e non chiuso, aprilo subito. " +
+        "Le schede sono cliccabili e mostrano sotto il loro elenco." },
+    { dove: "[data-tour='tocca']", titolo: "Le tue priorità",
+      testo: "Qui ci sono le scadute e quelle in cui il prossimo passo è tuo. Esempio: sei correttore di un ricorso; quando il redattore " +
+        "porta lo stato a «Da correggere», il ricorso compare qui e ti arriva la notifica «Tocca a te: correggere la bozza»." },
     { dove: "[data-tour='altre']", titolo: "Le altre tue scadenze",
-      testo: "Qui ci sono quelle in cui hai un incarico ma non è il tuo turno: ad esempio sei tu a depositare, ma la bozza è ancora " +
-        "in elaborazione. Sotto ogni riga leggi il tuo incarico, es. «Sei: deposito»." },
+      testo: "Quelle in cui hai un incarico ma non è il tuo turno: ad esempio sei tu a depositare, ma la bozza è ancora in elaborazione." },
+    // ── Comuni ──
+    { dove: "[data-tour='strumenti']", titolo: "Azioni rapide",
+      testo: "Cerca un cliente o un numero di RG, inserisci una scadenza, segnala qualcosa a un collega, trova un fascicolo." },
+    { dove: "[data-tour='agenda']", titolo: "L'agenda",
+      testo: "Rosso le scadenze, blu le udienze, grigio i giorni di chiusura. Clicca un giorno per vedere cosa c'è; le frecce cambiano mese." },
+    { dove: "[data-tour='comunicazioni']", titolo: "Le comunicazioni",
+      testo: "Fascicoli da confermare, segnalazioni e avvisi, raggruppati per pratica. «Letto» toglie il messaggio, " +
+        "ma non risolve la pratica: quella resta tra le criticità finché non è sistemata davvero." },
     { dove: ".barra-voci a[href='/scadenzario']", titolo: "Finito il tuo passo? Cambia lo stato",
       testo: "Apri la scadenza e clicca il nuovo stato: hai finito la bozza → «Da correggere»; hai corretto → «Da depositare»; " +
         "hai depositato → «Depositato». Il collega successivo riceve subito «Tocca a te»: non serve avvisarlo a voce." },
     { dove: ".barra-voci a[href='/scadenzario']", titolo: "Il colore della riga è lo stato",
       testo: "Giallo: in elaborazione, tocca al redattore. Turchese: da correggere, tocca al correttore. Rosa: da depositare. " +
         "Verde: depositato, chiusa. Nella colonna «Chi se ne occupa», R C D sono redattore, correttore e deposito; in grassetto chi è di turno." },
-    editor && { dove: ".griglia-dash > aside", titolo: "Quello che devi controllare tu",
-      testo: (admin ? "«Termini da verificare» (a sinistra): scadenze con un atto fuori catalogo, il termine va controllato da te. " : "") +
-        "«Da assegnare»: scadenze dove manca chi deve fare il prossimo passo, es. «Da correggere» senza correttore. " +
-        "Finché non scegli qualcuno dalla scheda, i promemoria arrivano anche a te. «Chi ha cosa» mostra il carico di ognuno." },
     editor && { dove: ".barra-voci a[href='/scadenzario']", titolo: "Inserire una scadenza",
       testo: "Con «+ Nuova scadenza» scegli l'atto e la data di notifica: l'app calcola il termine e mette da sola redattore, " +
         "correttore e deposito decisi nel catalogo per quell'atto. Puoi cambiarli prima di inserire; dopo, dalla scheda con «Cambia». " +

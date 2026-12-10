@@ -102,9 +102,9 @@ test("cambio di stato: la persona di turno riceve «Tocca a te», gli altri l'av
   const migliaccio = (await accedi(indirizzo, "l.migliaccio")).cookie;
   await invia(indirizzo, `/scadenze/${s.id}/stato`, migliaccio, [["stato", "Da depositare"]]);
   assert.match(notificheDi(db, "d.carlomusto", s.id).at(-1), /^Tocca a te: depositare l'atto/);
-  // La dashboard di Carlomusto la mostra in «Tocca a te»
+  // La dashboard di Carlomusto (Admin) la mostra tra «Le mie attività»
   const dash = await (await apri(indirizzo, "/", (await accedi(indirizzo, "d.carlomusto")).cookie)).text();
-  assert.match(dash.split("Tocca a te</h2>")[1].split("</section>")[0], /Cliente di prova/);
+  assert.match(dash.split('data-tour="mie"')[1].split("</details>")[0], /Cliente di prova/);
 });
 
 test("la scheda mostra i tre incarichi e chi è di turno; solo Admin ed Editor vedono «Cambia»", async (t) => {
