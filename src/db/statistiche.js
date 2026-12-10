@@ -20,8 +20,12 @@
 //   • PASSAGGIO: una persona completa il suo turno e manda avanti la
 //     pratica (es. «In elaborazione» → «Da correggere» completa la
 //     redazione). Va a chi ha cambiato lo stato.
-//   • TEMPO DEL PASSAGGIO: da quando quel turno è iniziato (inserimento
-//     o cambio di stato precedente) al completamento.
+//   • TEMPO DEL PASSAGGIO: dall'inizio della fase (inserimento o cambio di
+//     stato precedente) al completamento; se la persona è stata assegnata
+//     DOPO (la pratica era senza incaricato, o l'incarico è passato a un
+//     altro), dal momento dell'assegnazione: il tempo senza nessuno non
+//     va sul conto di chi arriva dopo. REGOLA PROVVISORIA, da confermare con lo
+//     studio: per tornare a quella di prima basta usare solo inizioTurno (vedi «da» sotto).
 //   • RIAPERTA: una pratica chiusa che torna a uno stato aperto.
 //   • ARRETRATO: le attività operative che, a fine mese, avevano il
 //     termine superato e non erano ancora chiuse.
@@ -94,6 +98,8 @@ function eventi(db) {
   const tenute = [], rinvii = [], riaperte = [], senzaAssegnazione = [];
   const inizioTurno = new Map(); // id → quando è iniziato il turno attuale
   const assegnata = new Set();
+  const assegnazioni = new Map(); // "id:compito" → quando è stato affidato l'ultima volta
+  const COMPITO_DA_NOME = { Redattore: "redattore", Correttore: "correttore", Deposito: "deposito", Udienza: "udienza" };
   for (const r of righe) {
     const s = scadenze.get(r.scadenza_id);
     if (!s) continue;
@@ -101,10 +107,14 @@ function eventi(db) {
     const giorno = giornoDi(r.quando);
     const materia = s.materia || "Senza categoria";
     if (r.testo.startsWith("Udienza rinviata al")) { rinvii.push({ giorno, utente: r.utente_id }); continue; }
-    // Un incarico che mancava: «Deposito: nessuno → Avv. …»
-    if (/^(Redattore|Correttore|Deposito|Udienza): nessuno → (?!nessuno)/.test(r.testo) && !assegnata.has(s.id)) {
-      assegnata.add(s.id);
-      if (s.tipo !== "udienza") senzaAssegnazione.push({ giorno, giorni: Math.max(0, (r.quando - s.creata) / 86400000) });
+    // Un cambio di incarico: «Deposito: nessuno → Avv. …» oppure «Redattore: Avv. A → Avv. B»
+    const inc = /^(Redattore|Correttore|Deposito|Udienza): (.+) → (.+)$/.exec(r.testo);
+    if (inc) {
+      if (inc[3] !== "nessuno") assegnazioni.set(`${s.id}:${COMPITO_DA_NOME[inc[1]]}`, r.quando);
+      if (inc[2] === "nessuno" && inc[3] !== "nessuno" && !assegnata.has(s.id)) {
+        assegnata.add(s.id);
+        if (s.tipo !== "udienza") senzaAssegnazione.push({ giorno, giorni: Math.max(0, (r.quando - s.creata) / 86400000) });
+      }
       continue;
     }
     const m = /^Stato: (.+) → (.+)$/.exec(r.testo);
@@ -115,8 +125,9 @@ function eventi(db) {
     if ((fase[dopo] ?? -1) > (fase[prima] ?? 99)) {
       const compito = turnoDi(s.tipo, prima);
       if (compito && r.utente_id) {
+        const da = Math.max(inizioTurno.get(s.id), assegnazioni.get(`${s.id}:${compito}`) ?? 0);
         passaggi.push({ utente: r.utente_id, compito, giorno, entro: giorno <= s.data, materia,
-          giorni: Math.max(0, (r.quando - inizioTurno.get(s.id)) / 86400000) });
+          giorni: Math.max(0, (r.quando - da) / 86400000) });
       }
     }
     if (dopo === CHIUSURA[s.tipo]) chiusure.set(s.id, { giorno, entro: giorno <= s.data, margine: giorniTra(giorno, s.data), materia });

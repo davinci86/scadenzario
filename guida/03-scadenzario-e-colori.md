@@ -22,7 +22,7 @@ Gli stati in grassetto **chiudono** l'attività: esce dalla tabella e non manda 
 In alto puoi cercare per cliente, attività, ufficio o fascicolo, e filtrare per tipo, stato o persona (vedi le attività in cui quella persona ha un incarico). Con «Nessuno» vedi quelle **da assegnare**: manca chi deve fare il prossimo passo.
 
 # La colonna «Chi se ne occupa»
-Le iniziali dicono l'incarico: **R** redattore, **C** correttore, **D** deposito (**U** per chi segue l'udienza). In grassetto chi è di turno; «?» dove manca qualcuno. Es. «R Rossi · **C Bianchi** · D Verdi»: la bozza è da correggere e tocca a Bianchi.
+Le iniziali dicono l'incarico: **R** redattore, **C** correttore, **D** deposito (**U** per chi segue l'udienza). In grassetto chi deve fare il prossimo passo; «?» dove manca qualcuno. Es. «R Rossi · **C Bianchi** · D Verdi»: la bozza è da correggere e tocca a Bianchi.
 
 # La colonna «Mancano»
 Dice quanti giorni restano: in rosso le scadute, in arancione quelle vicine.

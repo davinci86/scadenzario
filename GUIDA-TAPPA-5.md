@@ -575,3 +575,11 @@ test/dati-campione.test.js
   «Tocca a Cognome · Fase», «In attesa di assegnazione del/della …».
 - «Dove si ferma il lavoro»: quante scadute per fase (barra divisa), «in questa fase da».
 - Nota: il tempo operativo è tempo trascorso, non ore lavorate.
+
+## Terminologia «Da gestire» e tempi dall'assegnazione
+
+- «di turno» sostituito ovunque: **Tocca a te** (dashboard personale), **Da gestire** (dashboard dello
+  studio, carico di lavoro, statistiche; con spiegazione al passaggio del mouse), **Prossimo intervento**
+  (scheda della pratica), **In attesa di altri** (al posto di «Altre mie scadenze»).
+- Tempo del passaggio = da max(inizio della fase, ultima assegnazione di quel compito) al completamento
+  (`assegnazioni` in `eventi()`). **Provvisorio, da confermare con lo studio** (su Trello, Punti da decidere).

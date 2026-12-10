@@ -25,7 +25,7 @@ function squadraBreve(s) {
   return Object.entries(s.incarichi).map(([compito, p]) => {
     const iniziale = `<abbr class="sigla" title="${COMPITI[compito].nome}">${COMPITI[compito].nome[0]}</abbr>`;
     const nome = p ? esc(cognome(p.nome)) : `<span class="manca" title="Da assegnare">?</span>`;
-    return `<span class="inc${s.turno === compito ? " di-turno" : ""}"${s.turno === compito ? ' title="Di turno"' : ""}>${iniziale} ${nome}</span>`;
+    return `<span class="inc${s.turno === compito ? " di-turno" : ""}"${s.turno === compito ? ' title="Prossimo intervento"' : ""}>${iniziale} ${nome}</span>`;
   }).join(" ");
 }
 

@@ -175,7 +175,7 @@ ${nessuno ? `<div class="st-avviso">Nel periodo scelto non ci sono ancora pratic
     <p class="st-sotto">Chiuse entro il termine o dopo. Una pratica conta una volta sola, anche se ci hanno lavorato più persone.</p>
     ${graficoPuntualita(st.chiuseMesi, "pratiche")}</section>
   <section class="st-box"><h2>Tempo medio per passaggio <small>periodo scelto</small></h2>
-    <p class="st-sotto">Da quando il passaggio diventa «di turno» a quando viene completato. È il tempo trascorso, non le ore effettivamente lavorate.</p>
+    <p class="st-sotto">Dall'inizio della fase (o dall'assegnazione, se la persona è arrivata dopo) a quando viene completata. È il tempo trascorso, non le ore effettivamente lavorate.</p>
     ${tempiPerPassaggio(st.tempi)}
     <div class="st-ind">
       <span><small>Riaperte</small><b>${st.riaperte}</b><em>pratiche chiuse e poi riaperte</em></span>
@@ -185,7 +185,7 @@ ${nessuno ? `<div class="st-avviso">Nel periodo scelto non ci sono ancora pratic
 <div class="st-riga">
   <section class="st-box"><h2>Per persona <small>clicca un nome per le sue statistiche</small></h2>
     ${filtro}
-    ${st.persone.length ? `<table class="st-tab st-persone"><thead><tr><th>Persona</th><th class="n">Passaggi</th><th class="n">Entro termine</th><th class="n">Tempo medio</th><th class="n" title="Attività in cui ora tocca a questa persona">Di turno</th><th class="n" title="Scadute adesso, con un suo incarico">Scadute</th></tr></thead>
+    ${st.persone.length ? `<table class="st-tab st-persone"><thead><tr><th>Persona</th><th class="n">Passaggi</th><th class="n">Entro termine</th><th class="n">Tempo medio</th><th class="n" title="Attività per le quali il prossimo passaggio spetta adesso a questa persona">Da gestire</th><th class="n" title="Scadute adesso, con un suo incarico">Scadute</th></tr></thead>
     <tbody>${st.persone.map((p, i) => `<tr${i >= 10 ? " hidden data-in-piu" : ""}><td class="chi"><a href="/statistiche?mesi=${d.mesi}&amp;persona=${p.persona.id}"><span class="av4">${esc(iniziali(p.persona.nome))}</span><span class="nome">${esc(p.persona.nome)}</span></a></td>
       <td class="n">${p.completati}</td><td class="n">${conBarretta(p.puntualita)}</td><td class="n">${giorni(p.tempo)}</td><td class="n">${p.diTurno}</td><td class="n${p.scadute ? " rosso" : ""}">${p.scadute}</td></tr>`).join("")}</tbody></table>
     ${st.persone.length > 10 ? `<button type="button" class="tutte" data-mostra-persone>Mostra tutte le ${st.persone.length} persone ›</button>` : ""}`
@@ -207,7 +207,7 @@ function vistaPersona(p, mesi, propria) {
   ${scheda("Passaggi completati", p.completati, variazione(p.completati, p.completatiPrima))}
   ${scheda("Entro il termine", perc(p.puntualita), variazione(p.puntualita, p.puntualitaPrima, { unita: " punti" }))}
   ${scheda("Tempo medio operativo", giorni(p.tempo), variazione(p.tempo, p.tempoPrima, { meglio: "giu", unita: " gg" }))}
-  ${scheda("Di turno ora", p.diTurno, `<span class="var">tocca a ${tu}</span>`)}
+  ${scheda("Da gestire ora", p.diTurno, `<span class="var">${propria ? "tocca a te" : "il prossimo passo è suo"}</span>`)}
   ${scheda("Scadute ora", p.scadute, `<span class="var">con ${propria ? "un tuo" : "un suo"} incarico</span>`, p.scadute ? "rosso" : "")}
   ${scheda("Udienze tenute", p.udienze.tenute, `<span class="var">${p.udienze.rinviate} rinviate</span>`)}
 </div>
@@ -217,7 +217,7 @@ ${p.completati ? "" : `<div class="st-avviso">Nel periodo scelto non ci sono anc
     <p class="st-sotto">Redazioni, correzioni e depositi completati, entro il termine della pratica o dopo.</p>
     ${graficoPuntualita(p.mesi, "passaggi")}</section>
   <section class="st-box"><h2>Tempi operativi <small>periodo scelto</small></h2>
-    <p class="st-sotto">Da quando il passaggio diventa «di turno» a quando viene completato. È il tempo trascorso, non le ore effettivamente lavorate.</p>
+    <p class="st-sotto">Dall'inizio della fase (o dall'assegnazione, se la persona è arrivata dopo) a quando viene completata. È il tempo trascorso, non le ore effettivamente lavorate.</p>
     ${tempiPerPassaggio({ redattore: p.per.redattore.tempo, correttore: p.per.correttore.tempo, deposito: p.per.deposito.tempo })}</section>
 </div>
 <div class="st-riga">

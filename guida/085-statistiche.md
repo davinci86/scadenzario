@@ -18,7 +18,8 @@ Tempi, passaggi e puntualità riguardano solo le **attività** (scadenze e ademp
 - **Entro il termine**: chiusa il giorno del termine o prima.
 - **Margine**: quanti giorni prima del termine si chiudono le pratiche chiuse in tempo. La **mediana** è il valore «di mezzo»: risente meno dei casi eccezionali.
 - **Passaggio**: una persona completa il suo turno e manda avanti la pratica. Esempio: la redattrice porta lo stato da «In elaborazione» a «Da correggere» e completa la redazione. Il passaggio va a **chi cambia lo stato**. Tornare indietro di stato non conta.
-- **Tempo del passaggio**: da quando il turno è iniziato a quando è stato completato. È il **tempo trascorso**, non le ore effettivamente lavorate: chi ha più pratiche insieme può avere tempi più lunghi senza lavorare meno.
+- **Da gestire**: le attività per le quali il prossimo passaggio spetta adesso alla persona.
+- **Tempo del passaggio**: dall'inizio della fase a quando è stata completata; se la persona è stata assegnata dopo (es. la pratica era senza redattore), dal momento dell'assegnazione. *(Regola provvisoria, da confermare con lo studio.)* È il **tempo trascorso**, non le ore effettivamente lavorate: chi ha più pratiche insieme può avere tempi più lunghi senza lavorare meno.
 - **Riaperte**: pratiche chiuse e poi riportate a uno stato aperto.
 - **Tempo senza assegnazione**: da quando una pratica è inserita a quando riceve un incarico che mancava. Distingue un ritardo organizzativo da un ritardo della persona incaricata.
 - **Udienze**: «tenute» quando lo stato diventa «Tenuta», «rinviate» quando si usa il rinvio; «esito da registrare» sono le udienze passate ancora aperte.

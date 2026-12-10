@@ -70,6 +70,21 @@ test("le udienze restano fuori da passaggi, tempi e puntualità: si contano a pa
   assert.equal(statisticheStudio(db, 3).udienze.tenute, 1);
 });
 
+test("il tempo del passaggio parte dall'assegnazione, se la persona è arrivata dopo l'inizio della fase", async (t) => {
+  const { db, indirizzo } = await avviaApp(t);
+  const s = creaScadenza(db, { tipo: "scadenza", cliente: "Senza redattore", attivita: "Ricorso", data: aggiungiGiorni(oggi(), 20), stato: "In elaborazione" },
+    {}, id(db, "d.carlomusto"));
+  db.prepare("UPDATE scadenze SET creata = ? WHERE id = ?").run(Date.now() - 10 * 86400000, s); // inserita 10 giorni fa, senza redattore
+  const admin = (await accedi(indirizzo, "d.carlomusto")).cookie;
+  await invia(indirizzo, `/scadenze/${s}/incarico`, admin, [["compito", "redattore"], ["utente", id(db, "g.esposito")]]); // assegnata oggi
+  const esposito = (await accedi(indirizzo, "g.esposito")).cookie;
+  await invia(indirizzo, `/scadenze/${s}/stato`, esposito, [["stato", "Da correggere"]]);
+  const p = statistichePersona(db, 3, id(db, "g.esposito"));
+  assert.equal(p.per.redattore.completati, 1);
+  assert.ok(p.per.redattore.tempo < 1, `tempo ${p.per.redattore.tempo}: non deve contare i 10 giorni senza redattore`);
+  assert.ok(statisticheStudio(db, 3).senzaAssegnazione >= 9.9);
+});
+
 test("il periodo si conta in giorni, il confronto con gli stessi giorni prima", () => {
   const { intervallo } = require("../src/db/statistiche");
   assert.deepEqual(intervallo(3, false, "2026-12-10"), { da: "2026-09-12", a: "2026-12-10" });

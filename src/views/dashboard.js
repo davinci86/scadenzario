@@ -153,8 +153,8 @@ function priorita(gruppi, vuoto) {
 }
 
 // ── Le schede in alto e i loro elenchi ──
-const scheda = (chiave, ico, colore, n, titolo, attiva) => `
-  <button type="button" class="k ${colore}${n === 0 ? " zero" : ""}" data-filtro="${chiave}" aria-pressed="${attiva}">
+const scheda = (chiave, ico, colore, n, titolo, attiva, spiega = "") => `
+  <button type="button" class="k ${colore}${n === 0 ? " zero" : ""}" data-filtro="${chiave}" aria-pressed="${attiva}"${spiega ? ` title="${spiega}"` : ""}>
     <span class="ic">${icona(ico)}</span><span class="n">${n}</span><span class="t">${titolo}</span><span class="vai">Mostra l’elenco ›</span></button>`;
 
 // "liste": { chiave: { titolo, sotto, righe (html), vuoto } }. La prima è quella che si vede all'inizio.
@@ -309,14 +309,14 @@ function caricoDiLavoro(carico) {
   const max = Math.max(1, ...con.map((c) => c.attivita));
   // Si vedono le prime 5; l'ordine si cambia con i pulsanti (public/js/dashboard.js), senza ricaricare
   const riga = (c, i) => `<a class="persona4" href="/scadenzario?persona=${c.persona.id}" data-scadute="${c.scadute}" data-attivita="${c.attivita}" data-turno="${c.turno}" data-nome="${esc(c.persona.nome)}"${i >= 5 ? " hidden" : ""}><span class="av4">${esc(iniziali(c.persona.nome))}</span>
-    <span class="chi"><b>${esc(c.persona.nome)}</b><small>${c.attivita} attività · ${c.turno} di turno</small></span>
+    <span class="chi"><b>${esc(c.persona.nome)}</b><small>${c.attivita} attività · <span title="Attività per le quali il prossimo passaggio spetta adesso a questa persona">${c.turno} da gestire</span></small></span>
     <svg class="barra4" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="${c.attivita} attività, di cui ${c.scadute} scadute">
       <rect class="fondo" width="100" height="8" rx="2"/><rect class="tot" width="${((c.attivita / max) * 100).toFixed(1)}" height="8" rx="2"/>${c.scadute ? `<rect class="sc" width="${((c.scadute / max) * 100).toFixed(1)}" height="8" rx="2"/>` : ""}</svg>
     <span class="num4${c.scadute ? " rosso" : ""}">${c.scadute ? `${c.scadute} ${c.scadute === 1 ? "scaduta" : "scadute"}` : "nessuna scaduta"}</span></a>`;
   return `<section class="box" data-tour="carico" data-carico><h2>Carico di lavoro <small>${carico.length} persone</small></h2>
     <div class="sintesi4"><span><small>Con incarichi</small><b>${con.length}</b></span><span><small>Senza incarichi</small><b>${senza.length}</b></span><span><small>Con scadenze superate</small><b class="${conScadute ? "rosso" : ""}">${conScadute}</b></span></div>
     ${con.length > 1 ? `<div class="ordina4" role="group" aria-label="Ordina per"><span>Ordina per</span>
-      <button type="button" data-ordina="scadute" aria-pressed="true">Scadute</button><button type="button" data-ordina="attivita" aria-pressed="false">Carico totale</button><button type="button" data-ordina="turno" aria-pressed="false">Di turno</button></div>` : ""}
+      <button type="button" data-ordina="scadute" aria-pressed="true">Scadute</button><button type="button" data-ordina="attivita" aria-pressed="false">Carico totale</button><button type="button" data-ordina="turno" aria-pressed="false" title="Attività per le quali il prossimo passaggio spetta adesso alla persona">Da gestire</button></div>` : ""}
     <div class="persone4">${con.map(riga).join("") || `<p class="nota">Nessuna attività aperta.</p>`}</div>
     <div class="leg-carico"><span><i class="tot"></i>attività aperte</span><span><i class="sc"></i>di cui scadute</span></div>
     ${con.length > 5 ? `<button type="button" class="tutte" data-mostra-tutti>Mostra tutte le ${con.length} persone con incarichi ›</button>` : ""}
@@ -400,13 +400,13 @@ ${d.mie.length ? `<details class="altre" data-tour="mie"><summary>Le mie attivit
 <div class="testa4"><h1 class="saluto4">Buongiorno, ${esc(nomeProprio)}</h1>
 <p class="sotto4">${formattaEsteso(oggi())} <span class="ambito">Attività personali</span></p></div>
 <div class="kpi4" data-tour="numeri" data-gruppo="mie">
-  ${scheda("tocca", "tocca", "bord", tocca.length, "Tocca a te", false)}
+  ${scheda("tocca", "tocca", "bord", tocca.length, "Tocca a te", false, "Richiedono il tuo intervento")}
   ${scheda("scadute", "allarme", "rosso", scadute.length, "Scadute", false)}
   ${scheda("settimana", "orologio", "ambra", settimana.length, "Entro 7 giorni", false)}
   ${scheda("udienze", "calendario", "blu", udienze.length, "Udienze in settimana", false)}
 </div>
 <div class="riga4">${pannelloElenchi("elenchi-mie", liste, "tocca")}<div class="pila4">${agenda(d, d.mie, "mie")}${azioniRapide(d.puoInserire)}</div></div>
-<div class="riga4 meta"><details class="altre box" data-tour="altre"${altre.length ? " open" : ""}><summary>Altre mie scadenze <small>${altre.length} in attesa di altri ▾</small></summary>
+<div class="riga4 meta"><details class="altre box" data-tour="altre"${altre.length ? " open" : ""}><summary>In attesa di altri <small>${altre.length} · non richiedono il tuo intervento ▾</small></summary>
   ${altre.length ? altre.map(r).join("") : `<p class="nota">Nessuna.</p>`}</details>${comunicazioni(d)}</div>`;
   }
 

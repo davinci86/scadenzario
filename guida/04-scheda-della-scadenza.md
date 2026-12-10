@@ -9,9 +9,9 @@ Clicca lo stato a cui sei arrivato: es. hai finito la bozza → **Da correggere*
 Per un'**udienza rinviata** indica la nuova data: questa diventa «Rinviata» e l'app crea la nuova udienza, con la stessa persona incaricata, collegata a questa.
 
 # Chi se ne occupa
-Tre righe: **Redattore**, **Correttore**, **Deposito** (per le udienze una sola: chi la segue). Chi deve fare il prossimo passo ha l'etichetta «Di turno», o «Tocca a te» se sei tu. Come funziona il turno: vedi «Chi fa cosa».
+Tre righe: **Redattore**, **Correttore**, **Deposito** (per le udienze una sola: chi la segue). Chi deve fare il prossimo passo ha l'etichetta «Prossimo intervento», o «Tocca a te» se sei tu. Come funziona il turno: vedi «Chi fa cosa».
 - Admin ed Editor cambiano una persona con il menu e **Cambia**; «— nessuno —» lascia l'incarico vuoto. Il cambio resta nello storico, chi riceve l'incarico e chi lo lascia vengono avvisati.
-- Se manca proprio la persona di turno, compare l'avviso **Manca chi deve fare il prossimo passo** e i promemoria arrivano anche ad Admin ed Editor.
+- Se manca proprio chi deve fare il prossimo passo, compare l'avviso **Manca chi deve fare il prossimo passo** e i promemoria arrivano anche ad Admin ed Editor.
 
 # Note e storico
 - **Aggiungi una nota**: resta nello storico con il tuo nome e l'ora.

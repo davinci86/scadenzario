@@ -27,7 +27,7 @@ Lo stato dice chi deve fare il prossimo passo:
 - Da correggere → **correttore**
 - Da depositare → **deposito**
 
-Nella scheda della scadenza la persona di turno ha l'etichetta «Di turno» (o «Tocca a te», se sei tu). Nella dashboard trovi le tue in **Tocca a te**.
+Nella scheda della scadenza chi deve fare il prossimo passo ha l'etichetta «Prossimo intervento» (o «Tocca a te», se sei tu). Nella dashboard trovi le tue con **Tocca a te**; nella dashboard dello studio e nelle statistiche si chiamano attività **da gestire**.
 
 # Chi decide le persone
 - Per gli **atti del catalogo** le decide lo studio, una volta per tutte, nel catalogo (lo gestisce l'Admin). Si assegnano da sole a ogni nuova scadenza.
@@ -36,9 +36,9 @@ Nella scheda della scadenza la persona di turno ha l'etichetta «Di turno» (o �
 - Per le udienze e gli atti fuori catalogo le persone si scelgono nel modulo.
 
 # Se manca qualcuno
-Un incarico può restare vuoto. Se manca proprio la persona **di turno** (es. la scadenza è «Da correggere» ma non c'è un correttore), la scadenza risulta **Da assegnare**: Admin ed Editor la vedono nella dashboard e ricevono anche loro i promemoria, finché qualcuno non viene scelto.
+Un incarico può restare vuoto. Se manca proprio la persona che deve fare il **prossimo passo** (es. la scadenza è «Da correggere» ma non c'è un correttore), la scadenza risulta **Da assegnare**: Admin ed Editor la vedono nella dashboard e ricevono anche loro i promemoria, finché qualcuno non viene scelto.
 
 # Cosa può fare chi ha un incarico
 - Cambiare lo stato e scrivere note sulla scadenza.
 - Ricevere i promemoria prima del termine (tutte e tre le persone).
-- Se la scadenza viene superata, l'avviso arriva a **chi è di turno**.
+- Se la scadenza viene superata, l'avviso arriva a **chi deve fare il prossimo passo**.

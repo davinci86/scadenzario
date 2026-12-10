@@ -115,7 +115,7 @@ test("la scheda mostra i tre incarichi e chi è di turno; solo Admin ed Editor v
   assert.match(perAdmin, /Redattore · prepara la bozza/);
   assert.match(perAdmin, /Correttore · corregge la bozza/);
   assert.match(perAdmin, /Deposito · deposita l'atto/);
-  assert.match(perAdmin, /Di turno/);
+  assert.match(perAdmin, /Prossimo intervento/);
   assert.match(perAdmin, /action="\/scadenze\/\d+\/incarico"/);
   const perEsposito = await (await apri(indirizzo, `/scadenze/${s.id}`, (await accedi(indirizzo, "g.esposito")).cookie)).text();
   assert.match(perEsposito, /Tocca a te/);

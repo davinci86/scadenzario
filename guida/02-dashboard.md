@@ -24,9 +24,9 @@ Ogni riga mostra separati **urgenza** (es. «Scaduta da 2 giorni»), **stato** e
 - **Azioni rapide**: nuova scadenza, segnala, cerca fascicolo, apri scadenzario, statistiche. La ricerca è sempre nella barra in alto, in ogni pagina.
 
 # Più in basso
-- **Carico di lavoro** (studio): una barra per persona: blu per le attività aperte, rossa per le scadute. Si vedono le prime 5 persone: con i pulsanti si ordina per **Scadute**, **Carico totale** o **Di turno**, e «Mostra tutte» apre l'elenco completo. Un clic sul nome apre lo scadenzario filtrato su quella persona. Chi non ha incarichi nello Scadenzario è elencato a parte: non è detto che sia libero, può essere impegnato in altro.
+- **Carico di lavoro** (studio): una barra per persona: blu per le attività aperte, rossa per le scadute. Si vedono le prime 5 persone: con i pulsanti si ordina per **Scadute**, **Carico totale** o **Da gestire** (le attività per le quali il prossimo passaggio spetta adesso alla persona), e «Mostra tutte» apre l'elenco completo. Un clic sul nome apre lo scadenzario filtrato su quella persona. Chi non ha incarichi nello Scadenzario è elencato a parte: non è detto che sia libero, può essere impegnato in altro.
 - **Comunicazioni**: fascicoli da confermare, segnalazioni e avvisi, raggruppati per pratica. I messaggi dei colleghi hanno una barretta bordeaux a sinistra; i promemoria automatici sono più discreti. Quando la situazione si risolve (la pratica viene assegnata, chiusa, o il termine corretto), i promemoria automatici che non valgono più spariscono da soli; i messaggi dei colleghi restano finché non li segni come letti. **«Segna come letto» toglie il messaggio, ma non risolve la pratica**: una scadenza critica resta tra le priorità finché non è sistemata davvero.
-- **Le mie attività** / **Altre mie scadenze**: le scadenze in cui hai un incarico ma non è il tuo turno.
+- **Le mie attività** / **In attesa di altri**: le scadenze in cui hai un incarico ma il prossimo passo spetta a un collega: non richiedono il tuo intervento.
 
 # Aprire una scadenza
 - **Un clic** sul nome o sul pulsante apre il pannello laterale, senza lasciare la pagina.

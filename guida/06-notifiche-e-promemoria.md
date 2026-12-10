@@ -10,8 +10,8 @@ In alto a destra: il numero rosso indica le notifiche da leggere. Quando ne arri
 - Quando cambia lo stato, la data o arriva una nota su un'attività in cui hai un incarico.
 - **Promemoria delle scadenze**, a tutte e tre le persone: nei giorni previsti dal loro atto (es. 15, 7 e 3 giorni prima) e sempre il giorno prima. Per le scadenze senza atto: 7 giorni e il giorno prima.
 - **Udienze**: 48 e 24 ore prima.
-- **Scadenza superata**: un avviso a **chi è di turno** (es. al correttore, se è ancora «Da correggere»).
-- Se manca chi è di turno, i promemoria arrivano anche ad Admin ed Editor, con «Da assegnare».
+- **Scadenza superata**: un avviso a **chi deve fare il prossimo passo** (es. al correttore, se è ancora «Da correggere»).
+- Se manca chi deve fare il prossimo passo, i promemoria arrivano anche ad Admin ed Editor, con «Da assegnare».
 
 # Via email
 Se nel tuo profilo c'è l'indirizzo email, i promemoria arrivano anche per posta. Le email **non contengono nomi di clienti** né dettagli: dicono solo che c'è un promemoria e quando.

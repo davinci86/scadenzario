@@ -128,7 +128,7 @@ ${dati}` });
   <h2>${persona.attivo ? "Disattiva" : "Riattiva"}</h2>
   ${persona.attivo
     ? `<p>Non potrà più entrare, ma resta nell'elenco e si può riattivare quando serve (es. un'assenza lunga). Non riceve promemoria.</p>
-       ${aperte.length ? `<p class="avviso">Ha un incarico in <b>${aperte.length}</b> attività aperte: lo mantiene finché non lo cambi. Dove è di turno, i promemoria arrivano ad Admin ed Editor come «Da assegnare». <a href="/scadenzario?persona=${persona.id}">Vedi le sue attività</a></p>` : ""}`
+       ${aperte.length ? `<p class="avviso">Ha un incarico in <b>${aperte.length}</b> attività aperte: lo mantiene finché non lo cambi. Dove il prossimo passo spetta a lui o a lei, i promemoria arrivano ad Admin ed Editor come «Da assegnare». <a href="/scadenzario?persona=${persona.id}">Vedi le sue attività</a></p>` : ""}`
     : `<p>Potrà di nuovo entrare con la sua password.</p>`}
   <form method="post" action="${url}/attivo"><button class="btn${persona.attivo ? "" : " pri"}">${persona.attivo ? "Disattiva l'utente" : "Riattiva l'utente"}</button></form>
 </section>

@@ -38,7 +38,7 @@ function passiTutorial(utente) {
     { dove: "[data-tour='tocca']", titolo: "Le mie priorità",
       testo: "Divise per gruppi, e ogni attività compare una volta sola: scadute, udienze con l'esito da registrare, impegni imminenti, prossime attività. Esempio: sei correttore di un ricorso; quando il redattore " +
         "porta lo stato a «Da correggere», il ricorso compare qui e ti arriva la notifica «Tocca a te: correggere la bozza»." },
-    { dove: "[data-tour='altre']", titolo: "Le altre tue scadenze",
+    { dove: "[data-tour='altre']", titolo: "In attesa di altri",
       testo: "Quelle in cui hai un incarico ma non è il tuo turno: ad esempio sei tu a depositare, ma la bozza è ancora in elaborazione." },
     // ── Comuni ──
     { dove: "[data-tour='strumenti']", titolo: "Azioni rapide",
@@ -54,7 +54,7 @@ function passiTutorial(utente) {
         "hai depositato → «Depositato». Il collega successivo riceve subito «Tocca a te»: non serve avvisarlo a voce." },
     { dove: ".barra-voci a[href='/scadenzario']", titolo: "Il colore della riga è lo stato",
       testo: "Giallo: in elaborazione, tocca al redattore. Turchese: da correggere, tocca al correttore. Rosa: da depositare. " +
-        "Verde: depositato, chiusa. Nella colonna «Chi se ne occupa», R C D sono redattore, correttore e deposito; in grassetto chi è di turno." },
+        "Verde: depositato, chiusa. Nella colonna «Chi se ne occupa», R C D sono redattore, correttore e deposito; in grassetto chi deve fare il prossimo passo." },
     editor && { dove: ".barra-voci a[href='/scadenzario']", titolo: "Inserire una scadenza",
       testo: "Con «+ Nuova scadenza» scegli l'atto e la data di notifica: l'app calcola il termine e mette da sola redattore, " +
         "correttore e deposito decisi nel catalogo per quell'atto. Puoi cambiarli prima di inserire; dopo, dalla scheda con «Cambia». " +
@@ -78,7 +78,7 @@ function passiTutorial(utente) {
         "quali scadenze cambierebbero. In «Festività e chiusure» segni i giorni in cui lo studio è chiuso." },
     { dove: "[data-campanella]", titolo: "I promemoria arrivano qui",
       testo: "Prima di ogni scadenza (di solito 7 giorni e 1 giorno prima; le udienze 48 e 24 ore prima) arriva una notifica a tutte e tre le persone, " +
-        "anche per email ma senza nomi di clienti. Se la scadenza viene superata, l'avviso va a chi è di turno." },
+        "anche per email ma senza nomi di clienti. Se la scadenza viene superata, l'avviso va a chi deve fare il prossimo passo." },
     { dove: "[data-menu-utente]", titolo: "Ti alzi dalla scrivania?",
       testo: "Premi Ctrl+Alt+L: lo schermo si blocca e nessuno vede i dati dei clienti. Si blocca comunque da solo dopo 10 minuti " +
         "di inattività (lo cambi nel profilo)." },

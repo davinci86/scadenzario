@@ -54,7 +54,7 @@ function contenutoScadenza(utente, s, { atto, rinvio, storico, utenti, errore })
       <span class="av">${p ? esc(iniziali(p.nome)) : "?"}</span>
       <span class="chi"><span class="tenue">${COMPITI[compito].nome} · ${COMPITI[compito].spiega}</span>
         <b>${p ? esc(p.nome) : "Da assegnare"}</b>${p && !p.attivo ? ` <span class="etichetta">disattivato</span>` : ""}
-        ${diTurno ? `<span class="etichetta attenzione">${p?.id === utente.id ? "Tocca a te" : "Di turno"}</span>` : ""}</span>
+        ${diTurno ? `<span class="etichetta attenzione">${p?.id === utente.id ? "Tocca a te" : "Prossimo intervento"}</span>` : ""}</span>
       ${modifica ? `
       <form method="post" action="${url}/incarico" class="in-linea cambia-incarico">
         <input type="hidden" name="compito" value="${compito}">

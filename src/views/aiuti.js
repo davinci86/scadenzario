@@ -32,9 +32,9 @@ const AIUTI = {
     "Quando l'attività è chiusa (es. «Depositato») esce dallo scadenzario e non manda più promemoria.",
   rinvio: "Se l'udienza viene rinviata indica la nuova data: questa diventa «Rinviata» e l'app crea la nuova udienza, " +
     "con la stessa persona incaricata e collegata a questa.",
-  incarichiScheda: "Chi prepara la bozza, chi la corregge, chi deposita. «Di turno» indica chi deve fare il prossimo passo, " +
+  incarichiScheda: "Chi prepara la bozza, chi la corregge, chi deposita. «Prossimo intervento» indica chi deve fare il prossimo passo, " +
     "in base allo stato: «In elaborazione» → redattore, «Da correggere» → correttore, «Da depositare» → deposito. " +
-    "Quando cambi lo stato, la persona di turno riceve «Tocca a te». Admin ed Editor possono cambiare le persone: " +
+    "Quando cambi lo stato, chi deve fare il passo successivo riceve «Tocca a te». Admin ed Editor possono cambiare le persone: " +
     "il cambio resta nello storico e chi riceve l'incarico viene avvisato.",
   nota: "La nota resta nello storico della scadenza, con il tuo nome e l'ora: la vede chiunque la apra. " +
     "Per avvisare qualcuno in particolare usa «Segnala a un collega».",
